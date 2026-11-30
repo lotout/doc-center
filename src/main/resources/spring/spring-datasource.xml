@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    ===================================================================
+    Spring 根容器（ContextLoaderListener 加载）
+    职责：数据源、SqlSessionFactory、Mapper 扫描、事务管理器、Service 组件扫描
+    不负责：Controller、视图解析、拦截器（这些属于 Spring MVC 子容器，见 spring-mvc.xml）
+
+    SSM 整合的关键顺序：
+      DataSource -> SqlSessionFactory -> MapperScannerConfigurer -> Service -> TransactionManager
+    ===================================================================
+-->
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns:context="http://www.springframework.org/schema/context"
+       xmlns:tx="http://www.springframework.org/schema/tx"
+       xsi:schemaLocation="
+           http://www.springframework.org/schema/beans
+           http://www.springframework.org/schema/beans/spring-beans.xsd
+           http://www.springframework.org/schema/context
+           http://www.springframework.org/schema/context/spring-context.xsd
+           http://www.springframework.org/schema/tx
+           http://www.springframework.org/schema/tx/spring-tx.xsd">
+
+    <!-- 1. 读取配置文件：数据库连接 + 文件存储参数 -->
+    <context:property-placeholder
+            location="classpath:jdbc.properties,classpath:upload.properties"
+            file-encoding="UTF-8"
+            ignore-unresolvable="true"/>
+
+    <!-- 2. 只扫描 Service 层；Controller 交给 Spring MVC 子容器，避免同一 Bean 被创建两次 -->
+    <context:component-scan base-package="com.training.ssm.service"/>
+
+    <!-- 3. 数据源：Druid 连接池 -->
+    <bean id="dataSource" class="com.alibaba.druid.pool.DruidDataSource"
+          init-method="init" destroy-method="close">
+        <property name="driverClassName" value="${jdbc.driver}"/>
+        <property name="url" value="${jdbc.url}"/>
+        <property name="username" value="${jdbc.username}"/>
+        <property name="password" value="${jdbc.password}"/>
+        <property name="initialSize" value="${druid.initialSize}"/>
+        <property name="minIdle" value="${druid.minIdle}"/>
+        <property name="maxActive" value="${druid.maxActive}"/>
+        <property name="maxWait" value="${druid.maxWait}"/>
+        <property name="validationQuery" value="${druid.validationQuery}"/>
+        <property name="testWhileIdle" value="${druid.testWhileIdle}"/>
+        <property name="testOnBorrow" value="${druid.testOnBorrow}"/>
+    </bean>
+
+    <!--
+        4. SqlSessionFactory：把 MyBatis 交给 Spring 管理
+           - configLocation  : MyBatis 全局 settings
+           - Mapper XML      : SQL 全部写在 XML 中，接口只声明方法
+           - typeAliasesPackage：实体别名，Mapper XML 中可写 FileInfo 而不必写全限定名
+    -->
+    <bean id="sqlSessionFactory" class="org.mybatis.spring.SqlSessionFactoryBean">
+        <property name="dataSource" ref="dataSource"/>
+        <property name="configLocation" value="classpath:mybatis-config.xml"/>
+        <!--
+            Mapper XML 在 mybatis-config.xml 的 <mappers> 中逐个登记（不再用 mapperLocations 通配扫描）。
+            好处：漏配会立刻 "Could not find resource"，而不是启动打一行 WARN、等第一次查询才崩。
+        -->
+        <property name="typeAliasesPackage" value="com.training.ssm.entity"/>
+    </bean>
+
+    <!--
+        5. Mapper 接口扫描：为 com.training.ssm.mapper 下的接口生成代理实现。
+           注意：接口全限定名与 XML 的 namespace 必须完全一致，否则报 Invalid bound statement。
+    -->
+    <bean class="org.mybatis.spring.mapper.MapperScannerConfigurer">
+        <property name="basePackage" value="com.training.ssm.mapper"/>
+        <property name="sqlSessionFactoryBeanName" value="sqlSessionFactory"/>
+    </bean>
+
+    <!-- 6. 事务管理器 + 注解式事务：上传「落盘 + 入库」需要保证一致性 -->
+    <bean id="transactionManager"
+          class="org.springframework.jdbc.datasource.DataSourceTransactionManager">
+        <property name="dataSource" ref="dataSource"/>
+    </bean>
+    <tx:annotation-driven transaction-manager="transactionManager"/>
+
+</beans>

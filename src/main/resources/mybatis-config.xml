@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE configuration
+        PUBLIC "-//mybatis.org//DTD Config 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-config.dtd">
+<!--
+    MyBatis 全局配置。
+    SqlSessionFactory、数据源、Mapper 接口扫描由 spring-datasource.xml 统一装配，
+    因此本文件不写 environments（避免两处数据源配置打架）。
+
+    这里显式登记三个 Mapper XML（而不是用 mapperLocations 通配扫描）：
+      - 少配一个立刻报 "Could not find resource"，不会出现「启动只打一行 WARN、查询时才崩」的隐性问题；
+      - 新增 Mapper 时多两行登记，也顺手核对一次 namespace 与接口全限定名是否一致 ——
+        这两处不一致是最常见的问题来源。
+-->
+<configuration>
+
+    <settings>
+        <!-- 下划线列名 -> 驼峰属性名自动映射（resultMap 中已显式声明，此处作为兜底） -->
+        <setting name="mapUnderscoreToCamelCase" value="true"/>
+        <!-- 查询结果为空时返回 null 而不是抛异常，由 Service 层给出友好提示 -->
+        <setting name="callSettersOnNulls" value="true"/>
+        <!-- 允许插入 NULL 值，避免 MySQL 严格模式下 jdbcType 缺失报错 -->
+        <setting name="jdbcTypeForNull" value="NULL"/>
+        <!-- 日志实现交给 SLF4J，SQL 由 logback 输出 -->
+        <setting name="logImpl" value="SLF4J"/>
+    </settings>
+
+    <mappers>
+        <mapper resource="mapper/SysUserMapper.xml"/>
+        <mapper resource="mapper/FileInfoMapper.xml"/>
+        <mapper resource="mapper/DownloadLogMapper.xml"/>
+    </mappers>
+
+</configuration>

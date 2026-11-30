@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+
+    <!--
+        日志输出两个通道：
+          1) CONSOLE —— 控制台（IDEA 的 Run 窗口 / Tomcat 启动窗口），边跑边看；
+          2) FILE    —— 落盘到 Tomcat 的 logs 目录，关掉窗口也不丢，便于事后排查与举证。
+
+        日志目录取 catalina.base/logs：外部 Tomcat 部署时是 E:/apache-tomcat-9.0.85/logs；
+        IDEA 里用 war exploded 跑时 catalina.base 由 Tomcat 运行配置提供，通常指向临时 CATALINA_BASE。
+        若 catalina.base 不存在（例如脱离容器直接跑 main），退回当前工作目录下的 logs。
+    -->
+    <property name="LOG_DIR" value="${catalina.base:-${user.dir}}/logs"/>
+    <property name="LOG_PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"/>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!--
+        按天 + 按大小滚动：单文件超过 20MB 切分，历史保留 7 天，总量超过 200MB 自动清理最早的。
+        文件名形如 doc-center.log（当天）、doc-center.2026-11-25.0.log.gz（归档）。
+    -->
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_DIR}/doc-center.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_DIR}/doc-center.%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <maxFileSize>20MB</maxFileSize>
+            <maxHistory>7</maxHistory>
+            <totalSizeCap>200MB</totalSizeCap>
+            <cleanHistoryOnStart>true</cleanHistoryOnStart>
+        </rollingPolicy>
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!-- 业务代码日志 -->
+    <logger name="com.training.ssm" level="DEBUG"/>
+
+    <!-- MyBatis SQL 输出：DEBUG 级别打印 SQL 与参数，排查问题时可临时打开 -->
+    <logger name="com.training.ssm.mapper" level="DEBUG"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
+    </root>
+
+</configuration>

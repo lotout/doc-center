@@ -1,0 +1,22 @@
+# ---- Maven ----
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# ---- IDE ----
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+
+# ---- 日志与临时文件 ----
+logs/
+*.log
+*.tmp
+
+# ---- 运行期上传目录（用户上传的文件不入库，只保留脚手架空目录）----
+upload/*
+!upload/README.txt

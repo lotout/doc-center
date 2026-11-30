@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    ===================================================================
+    Spring MVC 子容器（DispatcherServlet 加载）
+
+    分工（重要）：
+      - 本文件只放「容器级」对象：组件扫描、占位符、视图解析器、上传解析器、AOP；
+      - MVC 的行为配置（处理器映射、拦截器、静态资源、消息转换器）全部在
+        com.training.ssm.config.WebMvcConfig 中用 @EnableWebMvc + WebMvcConfigurer 完成。
+
+    为什么不在这里写 <mvc:annotation-driven/>：
+      XML 的 mvc 命名空间会自行注册一套处理器映射，从而绕过 WebMvcConfigurer#addInterceptors ——
+      拦截器「Bean 存在但没挂到处理器上」，未登录也能直接打开受保护页面。
+      MVC 配置集中到 Java 一处后，拦截器与静态资源映射由同一个 configurer 维护，行为可预期。
+    ===================================================================
+-->
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns:context="http://www.springframework.org/schema/context"
+       xmlns:aop="http://www.springframework.org/schema/aop"
+       xsi:schemaLocation="
+           http://www.springframework.org/schema/beans
+           http://www.springframework.org/schema/beans/spring-beans.xsd
+           http://www.springframework.org/schema/context
+           http://www.springframework.org/schema/context/spring-context.xsd
+           http://www.springframework.org/schema/aop
+           http://www.springframework.org/schema/aop/spring-aop.xsd">
+
+    <!-- 1. 扫描 Controller、WebMvcConfig、拦截器、切面 -->
+    <context:component-scan base-package="com.training.ssm.web"/>
+    <context:component-scan base-package="com.training.ssm.config"/>
+    <context:component-scan base-package="com.training.ssm.interceptor"/>
+    <context:component-scan base-package="com.training.ssm.aspect"/>
+
+    <!--
+        2. 子容器自己的占位符解析器。
+           @Value 由本容器内的 BeanPostProcessor 解析，不会继承根容器的
+           PropertyPlaceholderConfigurer，因此 Controller 里用到的上传参数必须在这里再声明一次。
+    -->
+    <context:property-placeholder
+            location="classpath:upload.properties"
+            file-encoding="UTF-8"
+            ignore-unresolvable="true"/>
+
+    <!-- 3. 视图解析器：逻辑视图名 -> /WEB-INF/views/*.jsp（放在 WEB-INF 下，禁止浏览器直接访问） -->
+    <bean class="org.springframework.web.servlet.view.InternalResourceViewResolver">
+        <property name="prefix" value="/WEB-INF/views/"/>
+        <property name="suffix" value=".jsp"/>
+        <property name="contentType" value="text/html;charset=UTF-8"/>
+    </bean>
+
+    <!--
+        4. 文件上传解析器。
+           使用 Servlet 3.0 标准的 StandardServletMultipartResolver，上限由 web.xml 的
+           <multipart-config> 控制；本 Bean 的 id 必须叫 multipartResolver 才能被 DispatcherServlet 识别。
+    -->
+    <bean id="multipartResolver"
+          class="org.springframework.web.multipart.support.StandardServletMultipartResolver">
+        <property name="resolveLazily" value="true"/>
+    </bean>
+
+    <!-- 5. 开启 @AspectJ 支持：F5「下载日志」通过切面统一记录，proxy-target-class=true 保证 Controller 可被代理 -->
+    <aop:aspectj-autoproxy proxy-target-class="true"/>
+
+</beans>
