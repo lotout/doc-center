@@ -1,11 +1,10 @@
-# 基于 SSM 的资料上传下载系统
+基于 SSM 的资料上传下载系统
 
-> 面向内部资料提交与归档的独立 Web 系统：登录鉴权、文件上传归档、按人隔离的列表、安全下载与下载审计。
-> 技术栈：**Spring 5.3 + Spring MVC 5.3 + MyBatis 3.5 + MySQL 5.7+ + JSP/JSTL + Tomcat 9**（Maven war 工程，非 Spring Boot）
+面向内部资料提交与归档的独立 Web 系统：登录鉴权、文件上传归档、按人隔离的列表、安全下载与下载审计。
+技术栈：Spring 5.3 + Spring MVC 5.3 + MyBatis 3.5 + MySQL 5.7+ + JSP/JSTL + Tomcat 9（Maven war 工程，非 Spring Boot）
 
----
 
-## 一、这个工程实现了什么
+ 一、这个工程实现了什么
 
 已实现的功能清单：
 
@@ -18,7 +17,7 @@
 | F5 | 下载日志（AOP 切面 + `download_log` 表） | `DownloadLogAspect`、`@DownloadLogRecord`、`DownloadLogMapper` | ✅ |
 | 拓展 | 逻辑删除、MD5 去重、多文件一次上传、超 10MB 友好提示页 | 见下 | ✅ |
 
-界面级功能（在任务书要求之外补齐的常用交互，均已实测）：
+界面级功能：
 
 | 功能 | 说明 |
 |---|---|
@@ -31,15 +30,14 @@
 | 重命名 | 只改展示名，扩展名自动校正为原类型，磁盘文件名不变 |
 | 修改密码 | 校验原密码、换新盐重算摘要、禁止与原密码相同 |
 
-三条**硬性安全底线**均已满足：
+三条硬性安全底线均已满足：
 
 - 数据库不存明文密码 —— 只存 `SHA-256(salt + 明文)` 摘要，盐单独一列（可用 `sql/data.sql` 末尾的自检查询验证）；
 - 未使用 Spring Boot —— 纯 war 包 + `web.xml` + 外部 Tomcat 9；
 - 不存在越权下载 —— 下载/冻结/删除三处均按 `uploader_id` 做归属校验，越权请求返回 403 页面并写告警日志。
 
----
 
-## 二、环境要求
+二、环境要求
 
 | 项目 | 版本 |
 |---|---|
@@ -48,11 +46,10 @@
 | MySQL | 5.7 及以上（字符集 utf8mb4） |
 | Tomcat | 9.x（**不要用 Tomcat 10+**，它把 `javax.servlet` 换成了 `jakarta.servlet`，本工程不兼容） |
 
----
 
-## 三、启动步骤
+三、启动步骤
 
-### 1. 建库建表、导入测试数据
+1. 建库建表、导入测试数据
 
 ```bash
 mysql -u root -p < sql/schema.sql
@@ -61,7 +58,7 @@ mysql -u root -p < sql/data.sql
 
 `data.sql` 末尾带一条自检查询，`plaintext_hits` 应为 `0`，说明库中无明文口令。
 
-### 2. 修改数据库连接
+ 2. 修改数据库连接
 
 编辑 `src/main/resources/jdbc.properties`：
 
@@ -71,7 +68,7 @@ jdbc.username=root
 jdbc.password=你的密码
 ```
 
-### 3. 修改上传目录（可选）
+3. 修改上传目录（可选）
 
 编辑 `src/main/resources/upload.properties`：
 
@@ -85,7 +82,7 @@ upload.base.path=E:/projects/doc-center/upload
 
 目录不存在会自动创建。**代码中没有任何硬编码盘符**，换机器只改这一行。
 
-### 4. 打包并部署
+ 4. 打包并部署
 
 ```bash
 mvn clean package
@@ -100,7 +97,7 @@ http://localhost:8080/doc-center/
 
 IDEA 里也可以直接配置 Tomcat 9 运行，Application context 设为 `/doc-center`。
 
-### 5. 测试账号
+ 5. 测试账号
 
 | 账号 | 密码 | 说明 |
 |---|---|---|
@@ -110,9 +107,9 @@ IDEA 里也可以直接配置 Tomcat 9 运行，Application context 设为 `/doc
 
 三个账号口令相同但摘要不同 —— 因为盐不同，这正是加盐的作用。
 
----
 
-## 四、核心流程怎么演示
+
+ 四、核心流程怎么演示
 
 | 检查项 | 操作 | 预期现象 |
 |---|---|---|
@@ -123,9 +120,9 @@ IDEA 里也可以直接配置 Tomcat 9 运行，Application context 设为 `/doc
 
 补充可演示点：`zhangsan` 把某文件「冻结」→ 该行状态变「已冻结」、下载按钮置灰；「解冻」后恢复。每下载一次，列表里的「下载次数」+1，`download_log` 表新增一条，`/file/logs` 页面可看到记录。
 
----
 
-## 五、目录结构
+
+ 五、目录结构
 
 ```
 doc-center/
@@ -167,39 +164,36 @@ doc-center/
 └── src/test/java/.../PasswordUtilTest.java
 ```
 
----
 
-## 六、关键设计说明（答辩用）
 
-**1. 为什么原始文件名要存数据库，磁盘却用 UUID？**
+六、关键设计说明（答辩用）
+
+1. 为什么原始文件名要存数据库，磁盘却用 UUID？
 
 磁盘文件名由用户可控输入决定会带来三类风险：路径穿越（`../../etc/passwd`）、同名覆盖、非法字符导致不同系统写入失败。改成 `UUID + 扩展名` 后，落盘名永不重复且与用户输入完全脱钩；用户看到的原始名放在 `origin_name` 里，下载时通过 `Content-Disposition` 还原。**磁盘管存取，数据库管语义**，这就是「元信息入库」的意义。
 
-**2. 为什么下载只认 fileId，不能用文件名/路径参数？**
-
+2. 为什么下载只认 fileId，不能用文件名/路径参数？
 只要接受前端传来的路径片段，攻击者就能构造 `../` 跳出上传目录读到任意文件（甚至 `web.xml`）。本工程的做法是：请求只带 `id` → 按主键查出数据库里的相对路径 → 拼接上传根目录 → 再做一次 `normalize()` 并校验 `startsWith(base)`，双重保险。
 
-**3. `file_info(uploader_id)` 索引的作用**
-
+3. `file_info(uploader_id)` 索引的作用
 列表页与下载前的归属校验都按 `uploader_id` 过滤。没有索引时是全表扫描，数据量上去后每次列表都要扫全表；建了索引后是 B+ 树范围查找，且能顺带支撑「只查某人的记录」这种数据权限过滤。去重查询实际是 `WHERE uploader_id = ? AND md5 = ?`，所以建的是联合索引 `(uploader_id, md5)`，比单列索引更贴合查询。
 
-**4. 拦截器为什么用 `WebMvcConfigurer` 而不是 XML？**
-
+4. 拦截器为什么用 `WebMvcConfigurer` 而不是 XML？
 XML 里的 `<mvc:interceptors>` 与代码里的注册彼此不可见，容易出现「改了一处忘了另一处」。`WebMvcConfigurer#addInterceptors` 把路由规则放在 Java 代码里，与 `excludePathPatterns` 同一处维护，编译期就能检查拼写。放行清单必须包含 `/static/**`，否则登录后 CSS/JS 被一起拦掉，页面变成白板。
 
-**同时配置 Java 与 XML 会「静默失效」**：如果 `spring-mvc.xml` 里写了 `<mvc:annotation-driven/>`，mvc 命名空间会自己注册一套处理器映射，`WebMvcConfigurer` 的回调没有被真正接上 —— 表现是启动不报错、日志有 `MappedInterceptor` Bean，但未登录照样能打开 `/file/upload`。本工程的做法是：MVC 行为配置只留一处（`WebMvcConfig` 上的 `@EnableWebMvc`），`spring-mvc.xml` 里不出现 mvc 命名空间。这个坑在部署到真实 Tomcat 后才会暴露，单元测试或 `mvn package` 都发现不了。
+同时配置 Java 与 XML 会「静默失效」：如果 `spring-mvc.xml` 里写了 `<mvc:annotation-driven/>`，mvc 命名空间会自己注册一套处理器映射，`WebMvcConfigurer` 的回调没有被真正接上 —— 表现是启动不报错、日志有 `MappedInterceptor` Bean，但未登录照样能打开 `/file/upload`。本工程的做法是：MVC 行为配置只留一处（`WebMvcConfig` 上的 `@EnableWebMvc`），`spring-mvc.xml` 里不出现 mvc 命名空间。这个坑在部署到真实 Tomcat 后才会暴露，单元测试或 `mvn package` 都发现不了。
 
-**5. 为什么用 AOP 写下载日志？**
+5. 为什么用 AOP 写下载日志？
 
 审计是横切关注点。用 `@AfterReturning` 只在方法**正常返回**（文件确实写出去了）后记账，越权或文件丢失抛异常的请求不会产生脏日志，也不会把下载次数算多。业务代码只加一行 `@DownloadLogRecord`，记账逻辑集中在切面里。
 
-**6. 上传的「落盘 + 入库」为什么要有事务？**
+6. 上传的「落盘 + 入库」为什么要有事务？
 
 先写磁盘、再写数据库：若入库失败，事务会回滚 SQL，但磁盘文件不会自己消失。因此代码在插入失败时主动删除刚写的文件（`deleteQuietly`），避免留下无人引用的孤儿文件。反过来，如果先入库再落盘，则会出现「库里有记录、磁盘没文件」的下载 404。
 
----
 
-## 七、安全要点清单
+
+七、安全要点清单
 
 | 风险 | 处置 |
 |---|---|
@@ -214,9 +208,9 @@ XML 里的 `<mvc:interceptors>` 与代码里的注册彼此不可见，容易出
 | 会话固定 | 登录成功后销毁旧 Session 再建新的 |
 | XSS | 所有用户输入（文件名、提示信息）统一用 `<c:out>` / `fn:escapeXml` 转义输出 —— JSP 的 EL 本身**不会**做 HTML 转义，这是必须显式处理的一点 |
 
----
 
-## 八、常见问题（卡点对照）
+
+ 八、常见问题（卡点对照）
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
@@ -231,9 +225,9 @@ XML 里的 `<mvc:interceptors>` 与代码里的注册彼此不可见，容易出
 | 启动日志有 `mapperLocations ... not found` 的 WARN | 同容器里其他应用的配置（本工程已改为在 `mybatis-config.xml` 里显式登记 mapper，不会出现该 WARN） | 与本工程无关，可忽略 |
 | 上传报 500 / 磁盘没文件 | `upload.base.path` 目录不存在或无写权限 | 程序会自动建目录；仍失败则换目录 |
 
----
 
-## 九、上线前自测清单
+
+九、上线前自测清单
 
 - [x] 密码在数据库中不是明文（`data.sql` 自检查询返回 0）
 - [x] 上传超过 10MB 的文件被拒绝，且提示清楚（`error/upload-too-large.jsp`）
@@ -246,24 +240,24 @@ XML 里的 `<mvc:interceptors>` 与代码里的注册彼此不可见，容易出
 - [x] 用他人账号下载不到自己的文件
 - [x] 能说清「为什么原始文件名要存在数据库里」（见第六节第 1 条）
 
----
 
-## 十、构建产物
+
+十、构建产物
 
 ```bash
 mvn clean package          # 生成 target/doc-center.war
 mvn test                   # 运行 PasswordUtilTest（校验预置摘要与算法一致）
 ```
 
----
 
-## 十一、任务书条款对照
+
+十一、任务书条款对照
 
 逐章（版本调整 / 技术约束 / 功能需求 / 数据库 / 课时 / 验收与评分 / 拓展与自查 / 教师建议 / 评分登记表）的落实情况与自评，见 **[docs/任务书条款对照与自评.md](docs/任务书条款对照与自评.md)**。
 
----
 
-## 十二、本机实跑验证记录
+
+ 十二、本机实跑验证记录
 
 环境：**MySQL 9.5.0**（`E://Program Files\MySQL\MySQL Server 9.5`，3306）、**Tomcat 9.0.85**（`E://apache-tomcat-9.0.85`）、**JDK 17**。
 
@@ -289,8 +283,8 @@ mvn test                   # 运行 PasswordUtilTest（校验预置摘要与算�
 - 逻辑删除 → 列表消失、下载 `404`，磁盘文件仍在；
 - 每次下载：`file_info.download_count` +1、`last_download_time` 刷新、`download_log` 增一行，`/file/logs` 页面可见。
 
-> 当前库里保留了 3 条演示数据（需求说明书 / 流程示意图 / 归档材料）。要重置：
-> `mysql -uroot -p < sql/schema.sql && mysql -uroot -p < sql/data.sql`。
+当前库里保留了 3 条演示数据（需求说明书 / 流程示意图 / 归档材料）。要重置：
+`mysql -uroot -p < sql/schema.sql && mysql -uroot -p < sql/data.sql`。
 
 停止 / 启动 Tomcat（本机验证时是用命令行起的，也可以直接双击脚本）：
 
