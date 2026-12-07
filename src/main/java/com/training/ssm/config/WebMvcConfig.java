@@ -1,6 +1,7 @@
 package com.training.ssm.config;
 
 import com.training.ssm.interceptor.LoginInterceptor;
+import com.training.ssm.interceptor.OperationLogInterceptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.converter.HttpMessageConverter;
@@ -29,10 +30,13 @@ import java.util.List;
 public class WebMvcConfig implements WebMvcConfigurer {
 
     private final LoginInterceptor loginInterceptor;
+    private final OperationLogInterceptor operationLogInterceptor;
 
     @Autowired
-    public WebMvcConfig(LoginInterceptor loginInterceptor) {
+    public WebMvcConfig(LoginInterceptor loginInterceptor,
+                        OperationLogInterceptor operationLogInterceptor) {
         this.loginInterceptor = loginInterceptor;
+        this.operationLogInterceptor = operationLogInterceptor;
     }
 
     @Override
@@ -41,6 +45,19 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 .addPathPatterns("/admin/**")
                 .excludePathPatterns(
                         "/admin/login",          // 登录页（GET）与登录提交（POST）
+                        "/static/**",
+                        "/css/**",
+                        "/js/**",
+                        "/images/**",
+                        "/favicon.ico"
+                );
+
+        // 顺序要求：登录校验在前。未登录/角色不足时 LoginInterceptor 直接返回 false，
+        // 后面的拦截器连 preHandle 都不会进，自然不会记出一条来路不明的日志。
+        registry.addInterceptor(operationLogInterceptor)
+                .addPathPatterns("/admin/**")
+                .excludePathPatterns(
+                        "/admin/login",
                         "/static/**",
                         "/css/**",
                         "/js/**",

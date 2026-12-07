@@ -9,8 +9,8 @@ import java.lang.annotation.Target;
 /**
  * 后台操作日志标记。
  *
- * <p>标注在增删改方法上，由 {@code OperationLogAspect} 在方法正常返回后写入 sys_log。
- * 业务代码只多一行注解，审计逻辑集中在切面里。</p>
+ * <p>标注在增删改方法上，由 {@code OperationLogInterceptor} 在方法正常返回、且本次请求
+ * 带成功提示后写入 sys_log。业务代码只多一行注解，审计逻辑集中在拦截器里。</p>
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)

@@ -28,7 +28,7 @@
 | 文章管理 | 列表（栏目+状态+关键字）、富文本编辑、三态流转、数据权限、逻辑删除 | `web/admin/ArticleController`、`ArticleServiceImpl` |
 | 附件管理 | 多文件上传、10MB 上限、扩展名白名单、UUID 落盘、年月+类型目录、MD5 去重、关联文章 | `web/admin/AttachmentController`、`FileInfoServiceImpl` |
 | 前台 | 首页（最新 4 篇 + 各栏目 3 篇）、栏目页分页、详情页浏览量+1、标题搜索 | `web/portal/PortalController` |
-| 操作日志 | AOP 切面写 `sys_log`，后台日志页按模块/关键字过滤 | `aspect/OperationLogAspect`、`web/admin/LogController` |
+| 操作日志 | 拦截器在 `postHandle` 写 `sys_log`（有成功提示才记），后台日志页按模块/关键字过滤 | `interceptor/OperationLogInterceptor`、`web/admin/LogController` |
 | 附件下载审计 | 下载次数 + 最近下载时间，写 `download_log` | `aspect/DownloadLogAspect` |
 | 富文本安全 | 写库前白名单过滤（script/on* 事件/伪协议），单测覆盖 | `util/HtmlSanitizer` |
 
@@ -134,13 +134,14 @@ mvn clean package
 ```
 src/main/java/com/training/ssm/
 ├── annotation/   DownloadLogRecord、OperationLog、RequireRole
-├── aspect/       DownloadLogAspect（附件下载审计）、OperationLogAspect（后台操作日志）
+├── aspect/       DownloadLogAspect（附件下载审计）
 ├── common/       WebConst、RoleEnum、SessionUtil
 ├── config/       WebMvcConfig（只拦 /admin/**）、MetaHandler（审计字段填充）
 ├── dto/          PageResult、UploadResult、FileStats、ArticleQuery
 ├── entity/       SysUser、FileInfo、DownloadLog、Category、Article、SysLog
 ├── exception/    BusinessException
-├── interceptor/  LoginInterceptor（登录态 + 角色下限 + 管理员专属路径）
+├── interceptor/  LoginInterceptor（登录态 + 角色下限 + 管理员专属路径）、
+│                 OperationLogInterceptor（后台操作日志，postHandle 记账）
 ├── mapper/       SysUserMapper、FileInfoMapper、DownloadLogMapper、CategoryMapper、ArticleMapper、LogMapper
 ├── service/      6 组接口与实现
 ├── util/         FileUtil、Md5Util、PasswordUtil、HtmlSanitizer
