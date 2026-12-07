@@ -43,7 +43,7 @@
                        placeholder="请输入登录密码" required>
             </div>
 
-            <button class="btn btn-primary" type="submit">登 录后台</button>
+            <button class="btn btn-primary" type="submit">登录后台</button>
         </form>
 
         <div class="login-foot">

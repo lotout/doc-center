@@ -6,7 +6,12 @@
       pageTitle —— 浏览器标题与页内标题
       menu      —— 当前菜单（index / category / article / attachment / log / password）
 --%>
-<c:set var="ctx" value="${pageContext.request.contextPath}"/>
+<%--
+    这里必须写 scope="request"：公共头是用 <jsp:include> 动态包含进来的，
+    被包含页面里的 page 作用域变量不会传回父页面。之前漏了，导致后台各页面里
+    ${ctx} 为空，链接变成 /admin/xxx（少了 /cms 前缀）→ 点哪个都 404。
+--%>
+<c:set var="ctx" value="${pageContext.request.contextPath}" scope="request"/>
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>

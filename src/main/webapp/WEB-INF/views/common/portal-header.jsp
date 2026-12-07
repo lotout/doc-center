@@ -4,7 +4,7 @@
     前台公共头：站点名 + 栏目导航 + 搜索框。
     导航数据由 PortalController 的 @ModelAttribute("nav") 放进 request，永不为空集合以外的情况。
 --%>
-<c:set var="ctx" value="${pageContext.request.contextPath}"/>
+<c:set var="ctx" value="${pageContext.request.contextPath}" scope="request"/>
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>

@@ -51,7 +51,7 @@
                        placeholder="再输一次" required minlength="6" maxlength="32">
             </div>
 
-            <button class="btn btn-primary" type="submit">注 册</button>
+            <button class="btn btn-primary" type="submit">注册</button>
         </form>
 
         <div class="login-foot">
