@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    栏目列表：一次带出「每个栏目已发布/草稿各多少篇」，避免页面里再逐条 count。
+    子查询里必须手写 a.deleted = 0 —— @TableLogic 不作用于自定义 SQL。
+-->
+<mapper namespace="com.training.ssm.mapper.CategoryMapper">
+
+    <select id="selectWithArticleCount" resultType="Category">
+        SELECT c.id,
+               c.parent_id,
+               c.name,
+               c.code,
+               c.sort,
+               c.status,
+               c.create_time,
+               (SELECT COUNT(*)
+                FROM cms_article a
+                WHERE a.category_id = c.id
+                  AND a.deleted = 0) AS article_count
+        FROM cms_category c
+        WHERE c.deleted = 0
+        ORDER BY c.sort ASC, c.id ASC
+    </select>
+
+</mapper>

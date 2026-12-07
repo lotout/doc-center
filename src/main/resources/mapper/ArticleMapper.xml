@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    文章的三处自定义 SQL：
+      selectAdminPage   后台列表，联表带出栏目名与作者名（避免 N+1）
+      selectDetail      编辑页与前台详情共用，含正文
+      increaseViewCount 浏览量原子自增
+    列表刻意不查 content（MEDIUMTEXT），一页 10 条正文会把结果集撑到几 MB。
+-->
+<mapper namespace="com.training.ssm.mapper.ArticleMapper">
+
+    <sql id="baseColumns">
+        a.id, a.category_id, a.title, a.summary, a.cover_path, a.author_id,
+        a.status, a.view_count, a.seo_keywords, a.publish_time, a.create_time, a.update_time,
+        c.name AS category_name,
+        c.code AS category_code,
+        COALESCE(NULLIF(u.real_name, ''), u.username) AS author_name
+    </sql>
+
+    <select id="selectAdminPage" resultType="Article">
+        SELECT
+        <include refid="baseColumns"/>
+        FROM cms_article a
+        LEFT JOIN cms_category c ON c.id = a.category_id
+        LEFT JOIN sys_user u ON u.id = a.author_id
+        WHERE a.deleted = 0
+        <if test="q.categoryId != null">
+            AND a.category_id = #{q.categoryId}
+        </if>
+        <if test="q.status != null">
+            AND a.status = #{q.status}
+        </if>
+        <if test="q.authorId != null">
+            AND a.author_id = #{q.authorId}
+        </if>
+        <if test="q.keyword != null and q.keyword != ''">
+            AND a.title LIKE CONCAT('%', #{q.keyword}, '%')
+        </if>
+        ORDER BY a.update_time DESC, a.id DESC
+    </select>
+
+    <select id="selectDetail" resultType="Article">
+        SELECT
+        <include refid="baseColumns"/>
+        , a.content
+        FROM cms_article a
+        LEFT JOIN cms_category c ON c.id = a.category_id
+        LEFT JOIN sys_user u ON u.id = a.author_id
+        WHERE a.deleted = 0
+          AND a.id = #{id}
+    </select>
+
+    <update id="increaseViewCount">
+        UPDATE cms_article
+        SET view_count = view_count + 1
+        WHERE id = #{id}
+    </update>
+
+</mapper>

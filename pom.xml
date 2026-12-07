@@ -7,21 +7,22 @@
 
     <groupId>com.training</groupId>
     <artifactId>doc-center</artifactId>
-    <version>1.0.0</version>
+    <version>2.0.0</version>
     <!-- 必须是 war 包，部署到外部 Tomcat 9.x（任务书硬性约束：不得使用 Spring Boot） -->
     <packaging>war</packaging>
 
-    <name>doc-center</name>
-    <description>资料上传下载系统</description>
+    <name>cms</name>
+    <description>企业 CMS：栏目 + 文章 + 附件（SSM + MyBatis-Plus）</description>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <maven.compiler.source>1.8</maven.compiler.source>
-        <maven.compiler.target>1.8</maven.compiler.target>
+        <!-- 任务书要求 JDK 17：21+ 编译 JSP 会失败，Tomcat 9 只认 javax.servlet -->
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
 
         <spring.version>5.3.39</spring.version>
-        <mybatis.version>3.5.16</mybatis.version>
+        <mybatis-plus.version>3.5.7</mybatis-plus.version>
         <mybatis-spring.version>2.1.2</mybatis-spring.version>
         <mysql.version>8.0.33</mysql.version>
         <druid.version>1.2.23</druid.version>
@@ -69,7 +70,7 @@
             <artifactId>spring-webmvc</artifactId>
             <version>${spring.version}</version>
         </dependency>
-        <!-- Spring AOP + AspectJ：选做项 F5「下载日志」使用 -->
+        <!-- Spring AOP + AspectJ：操作日志、附件下载审计 -->
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-aop</artifactId>
@@ -81,11 +82,17 @@
             <version>${aspectj.version}</version>
         </dependency>
 
-        <!-- ==================== MyBatis 持久层（XML 映射） ==================== -->
+        <!-- ==================== MyBatis-Plus 持久层 ====================
+             只引 mybatis-plus 一个坐标，它已聚合 core / extension / annotation。
+             注意：MyBatis-Plus 把 mybatis-spring 标成可选依赖，打包时不会带进来，
+             而 MybatisSqlSessionFactoryBean 运行时要依赖它（org.mybatis.logging /
+             SqlSessionTemplate），所以必须显式声明，否则启动直接
+             NoClassDefFoundError: org/mybatis/logging/LoggerFactory。
+        -->
         <dependency>
-            <groupId>org.mybatis</groupId>
-            <artifactId>mybatis</artifactId>
-            <version>${mybatis.version}</version>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus</artifactId>
+            <version>${mybatis-plus.version}</version>
         </dependency>
         <dependency>
             <groupId>org.mybatis</groupId>
@@ -148,8 +155,8 @@
     </dependencies>
 
     <build>
-        <!-- 生成的包名固定为 doc-center.war，对应容器内的访问路径 /doc-center -->
-        <finalName>doc-center</finalName>
+        <!-- 包名固定为 cms.war，对应容器内的访问路径 /cms -->
+        <finalName>cms</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
