@@ -25,4 +25,14 @@ public interface ArticleMapper extends BaseMapper<Article> {
 
     /** 浏览量 +1：交给数据库自增，不用「先查再写」，并发下不会互相覆盖 */
     int increaseViewCount(@Param("id") Long id);
+
+    /**
+     * 首页「每个一级栏目最新 N 篇」：一条窗口函数 SQL 取完，不按栏目循环查。
+     *
+     * <p>循环写法是典型的 N+1（首页 4 个栏目 = 4 次往返，栏目变多就线性变慢）；
+     * 这里用 {@code ROW_NUMBER() OVER (PARTITION BY 一级栏目)} 让数据库一次算完分组排名，
+     * 前端再按 rootCategoryId 分组即可。</p>
+     */
+    java.util.List<Article> selectLatestPerRootCategory(@Param("rootIds") java.util.List<Long> rootIds,
+                                                       @Param("limit") int limit);
 }

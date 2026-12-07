@@ -39,6 +39,14 @@
         <div class="hint">前台不可见</div>
     </div>
     <div class="stat">
+        <div class="stat-label">待审核</div>
+        <strong>${pendingTotal}</strong>
+        <c:if test="${sessionScope.loginPermissions.contains('article:audit') and pendingTotal > 0}">
+            <a class="stat-link" href="${ctx}/admin/article/list?status=4">去审核 →</a>
+        </c:if>
+    </div>
+
+    <div class="stat">
         <div class="stat-label">栏目</div>
         <strong>${categoryTotal}</strong>
         <div class="hint">含二级栏目</div>

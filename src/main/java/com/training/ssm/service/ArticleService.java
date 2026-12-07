@@ -28,14 +28,25 @@ public interface ArticleService {
     /** 新增或编辑，返回主键 */
     Long save(Article form, SysUser user);
 
-    /** 发布：写入 publishTime（已发布过的保留首次发布时间） */
-    void publish(Long id, SysUser user);
+    /**
+     * 提交审核：草稿 / 已下架 → 待审核。编辑的「发布」就是这一步，
+     * 真正放到前台要等管理员审核通过。
+     *
+     * @return 实际处理的条数（批量操作里含跳过项，调用方据此提示）
+     */
+    int submit(java.util.List<Long> ids, SysUser user);
 
-    /** 下架：前台立刻不可见，记录仍留在后台 */
-    void offline(Long id, SysUser user);
+    /** 审核通过：待审核 → 已发布，写入 publishTime（已发布过的保留首次发布时间） */
+    int publish(java.util.List<Long> ids, SysUser user);
 
-    /** 逻辑删除（@TableLogic） */
-    void delete(Long id, SysUser user);
+    /** 审核退回：待审核 → 草稿，让作者改完再交 */
+    int reject(java.util.List<Long> ids, SysUser user);
+
+    /** 下架：已发布 → 已下架，前台立即不可见 */
+    int offline(java.util.List<Long> ids, SysUser user);
+
+    /** 逻辑删除（@TableLogic），批量 */
+    int deleteBatch(java.util.List<Long> ids, SysUser user);
 
     long countAll();
 

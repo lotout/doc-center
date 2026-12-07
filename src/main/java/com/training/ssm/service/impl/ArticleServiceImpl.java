@@ -60,7 +60,7 @@ public class ArticleServiceImpl implements ArticleService {
     @Override
     public PageResult<Article> adminPage(ArticleQuery query, SysUser user) {
         ArticleQuery q = query == null ? new ArticleQuery() : query;
-        if (!RoleEnum.isAdmin(user.getRole())) {
+        if (!user.isAdmin()) {
             // 数据权限：编辑只能看本人文章，条件在服务层强制加，页面传什么都绕不过
             q.setAuthorId(user.getId());
         }
@@ -121,8 +121,13 @@ public class ArticleServiceImpl implements ArticleService {
 
         int status = form.getStatus() == null ? Article.STATUS_DRAFT : form.getStatus();
         if (status != Article.STATUS_DRAFT && status != Article.STATUS_PUBLISHED
-                && status != Article.STATUS_OFFLINE) {
+                && status != Article.STATUS_OFFLINE && status != Article.STATUS_PENDING) {
             throw new BusinessException("文章状态非法");
+        }
+        // 没有审核权的人不能靠改表单参数把稿子直接发到前台：
+        // 保存时选「发布」在这里被降级为「待审核」。页面上的按钮只管体验，真正的关卡在服务层。
+        if (status == Article.STATUS_PUBLISHED && !user.isAdmin()) {
+            status = Article.STATUS_PENDING;
         }
 
         if (form.getId() == null) {
@@ -137,7 +142,7 @@ public class ArticleServiceImpl implements ArticleService {
             entity.setViewCount(0);
             entity.setSeoKeywords(seo);
             // 直接以「已发布」保存时立即写发布时间，否则前台按发布时间排序会把它排到最后
-            entity.setPublishTime(status == Article.STATUS_PUBLISHED ? new Date() : null);
+            entity.setPublishTime(status == Article.STATUS_PUBLISHED ? publishNow() : null);
             articleMapper.insert(entity);
             log.info("新增文章 id={} title={} status={} author={}",
                     entity.getId(), title, status, user.getUsername());
@@ -160,7 +165,7 @@ public class ArticleServiceImpl implements ArticleService {
         entity.setSeoKeywords(seo);
         entity.setStatus(status);
         if (status == Article.STATUS_PUBLISHED && exist.getPublishTime() == null) {
-            entity.setPublishTime(new Date());
+            entity.setPublishTime(publishNow());
         }
         articleMapper.updateById(entity);
         log.info("编辑文章 id={} title={} status={} operator={}",
@@ -170,36 +175,117 @@ public class ArticleServiceImpl implements ArticleService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void publish(Long id, SysUser user) {
-        Article exist = requireEditable(id, user);
-        Article update = new Article();
-        update.setId(id);
-        update.setStatus(Article.STATUS_PUBLISHED);
-        // 首次发布写时间；再次发布保留原发布时间，前台排序不会因为「下架又上架」而跳到最前
-        if (exist.getPublishTime() == null) {
-            update.setPublishTime(new Date());
+    public int submit(List<Long> ids, SysUser user) {
+        return changeStatus(ids, user, Article.STATUS_PENDING, "提交审核",
+                Article.STATUS_DRAFT, Article.STATUS_OFFLINE);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int publish(List<Long> ids, SysUser user) {
+        return changeStatus(ids, user, Article.STATUS_PUBLISHED, "审核通过",
+                Article.STATUS_PENDING, Article.STATUS_DRAFT, Article.STATUS_OFFLINE);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int reject(List<Long> ids, SysUser user) {
+        return changeStatus(ids, user, Article.STATUS_DRAFT, "审核退回",
+                Article.STATUS_PENDING);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int offline(List<Long> ids, SysUser user) {
+        return changeStatus(ids, user, Article.STATUS_OFFLINE, "下架",
+                Article.STATUS_PUBLISHED);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int deleteBatch(List<Long> ids, SysUser user) {
+        List<Long> targets = normalizeIds(ids);
+        int done = 0;
+        for (Long id : targets) {
+            requireEditable(id, user);
+            articleMapper.deleteById(id);
+            done++;
         }
-        articleMapper.updateById(update);
-        log.info("发布文章 id={} operator={}", id, user.getUsername());
+        log.info("删除文章 {} 篇 ids={} operator={}", done, targets, user.getUsername());
+        return done;
     }
 
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void offline(Long id, SysUser user) {
-        requireEditable(id, user);
-        Article update = new Article();
-        update.setId(id);
-        update.setStatus(Article.STATUS_OFFLINE);
-        articleMapper.updateById(update);
-        log.info("下架文章 id={} operator={}", id, user.getUsername());
+    /**
+     * 批量状态流转的公共实现。
+     *
+     * <p>两件事每次都做：<b>逐篇校验数据权限</b>（别人的文章即使 id 混在批量参数里也过不去），
+     * <b>逐篇校验当前状态</b>（只处理合法来源状态，跳过状态不符的而不是整体失败）——
+     * 批量操作的现实是「勾了 10 篇，其中 2 篇已经是下架状态」，整体回滚对用户更糟。</p>
+     *
+     * @param allowedFrom 允许的来源状态，逗号列举
+     * @return 实际处理条数
+     */
+    private int changeStatus(List<Long> ids, SysUser user, int target, String action, int... allowedFrom) {
+        List<Long> targets = normalizeIds(ids);
+        int done = 0;
+        for (Long id : targets) {
+            Article exist = requireEditable(id, user);
+            if (!isAllowedFrom(exist.getStatus(), allowedFrom)) {
+                continue;
+            }
+            Article update = new Article();
+            update.setId(id);
+            update.setStatus(target);
+            if (target == Article.STATUS_PUBLISHED && exist.getPublishTime() == null) {
+                // 首次发布写时间；再次发布保留原时间，避免「下架又上架」跳到列表最前
+                update.setPublishTime(publishNow());
+            }
+            articleMapper.updateById(update);
+            done++;
+        }
+        if (done == 0) {
+            throw new BusinessException("所选文章当前状态不支持「" + action + "」");
+        }
+        log.info("{} 完成 {} 篇 operator={}", action, done, user.getUsername());
+        return done;
     }
 
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void delete(Long id, SysUser user) {
-        requireEditable(id, user);
-        articleMapper.deleteById(id);
-        log.info("删除文章 id={} operator={}", id, user.getUsername());
+    /**
+     * 发布时间取「秒」，不用毫秒。
+     *
+     * <p>cms_article.publish_time 是 DATETIME（无小数位），JDBC 写入时会对毫秒四舍五入：
+     * 12:00:00.600 变成 12:00:01，比数据库 NOW() 还晚一秒。前台可见性判断是
+     * {@code publish_time <= now()}，于是「刚点完发布就点前台」有约一半概率拿到 404。
+     * 这里先把毫秒抹掉，写进去的就是当前这一秒，不会跨到下一秒。</p>
+     */
+    private Date publishNow() {
+        long millis = System.currentTimeMillis();
+        return new Date(millis - millis % 1000);
+    }
+
+    private List<Long> normalizeIds(List<Long> ids) {
+        List<Long> targets = new ArrayList<Long>();
+        if (ids != null) {
+            for (Long id : ids) {
+                if (id != null && !targets.contains(id)) {
+                    targets.add(id);
+                }
+            }
+        }
+        if (targets.isEmpty()) {
+            throw new BusinessException("请先选择文章");
+        }
+        return targets;
+    }
+
+    private boolean isAllowedFrom(Integer current, int... allowedFrom) {
+        int value = current == null ? Article.STATUS_DRAFT : current;
+        for (int allowed : allowedFrom) {
+            if (value == allowed) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -226,7 +312,7 @@ public class ArticleServiceImpl implements ArticleService {
         LambdaQueryWrapper<Article> wrapper = portalWrapper()
                 .select(Article::getId, Article::getTitle, Article::getSummary,
                         Article::getCategoryId, Article::getCoverPath, Article::getViewCount,
-                        Article::getPublishTime);
+                        Article::getPublishTime, Article::getStatus);
 
         if (q.getCategoryIds() != null && !q.getCategoryIds().isEmpty()) {
             wrapper.in(Article::getCategoryId, q.getCategoryIds());
@@ -258,26 +344,21 @@ public class ArticleServiceImpl implements ArticleService {
     @Override
     public Map<Long, List<Article>> latestByCategory(List<Category> categories, int limit) {
         Map<Long, List<Article>> result = new LinkedHashMap<Long, List<Article>>();
-        if (categories == null) {
+        if (categories == null || categories.isEmpty()) {
             return result;
         }
+        // 先占位，保证分组顺序与导航顺序一致（首页各栏目区块的先后由运营排序决定）
+        List<Long> rootIds = new ArrayList<Long>(categories.size());
         for (Category category : categories) {
-            List<Long> ids = new ArrayList<Long>();
-            ids.add(category.getId());
-            if (category.getChildren() != null) {
-                for (Category child : category.getChildren()) {
-                    ids.add(child.getId());
-                }
+            result.put(category.getId(), new ArrayList<Article>());
+            rootIds.add(category.getId());
+        }
+        // 一条 SQL 取全部栏目各前 N 篇，替代原来「按栏目循环查」的 N+1
+        for (Article article : articleMapper.selectLatestPerRootCategory(rootIds, limit)) {
+            List<Article> bucket = result.get(article.getRootCategoryId());
+            if (bucket != null) {
+                bucket.add(article);
             }
-            List<Article> rows = articleMapper.selectPage(new Page<Article>(1, limit),
-                            portalWrapper()
-                                    .select(Article::getId, Article::getTitle, Article::getSummary,
-                                            Article::getPublishTime)
-                                    .in(Article::getCategoryId, ids)
-                                    .orderByDesc(Article::getPublishTime)
-                                    .orderByDesc(Article::getId))
-                    .getRecords();
-            result.put(category.getId(), rows);
         }
         return result;
     }
@@ -333,7 +414,7 @@ public class ArticleServiceImpl implements ArticleService {
         if (user == null) {
             throw new BusinessException(401, "请先登录");
         }
-        if (RoleEnum.isAdmin(user.getRole())) {
+        if (user.isAdmin()) {
             return;
         }
         if (!Objects.equals(user.getId(), article.getAuthorId())) {

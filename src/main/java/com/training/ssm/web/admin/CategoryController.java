@@ -1,6 +1,8 @@
 package com.training.ssm.web.admin;
 
 import com.training.ssm.annotation.OperationLog;
+import com.training.ssm.annotation.RequirePermission;
+import com.training.ssm.common.PermissionConst;
 import com.training.ssm.common.WebConst;
 import com.training.ssm.entity.Category;
 import com.training.ssm.exception.BusinessException;
@@ -27,6 +29,7 @@ import java.util.Map;
  */
 @Controller
 @RequestMapping("/admin/category")
+@RequirePermission(PermissionConst.CATEGORY_MANAGE)
 public class CategoryController {
 
     private final CategoryService categoryService;

@@ -33,6 +33,66 @@ public class ArticleQuery implements Serializable {
     /** 每页条数 */
     private int size = 10;
 
+    /**
+     * 排序字段（白名单键，不是列名）。
+     *
+     * <p>为什么不让前端直接传列名：ORDER BY 只能拼字符串、没法用 #{} 占位，
+     * 一旦把参数原样拼进 SQL 就是注入点。所以这里只认下面 {@link #SORT_COLUMNS}
+     * 里登记过的键，认不出来一律回退默认列——拼进 SQL 的永远是代码里写死的常量。</p>
+     */
+    private String sortField;
+
+    /** 排序方向：asc / desc，其余一律按 desc */
+    private String sortOrder;
+
+    /** 键 → 真实列名。新增排序维度只改这一张表，Controller/前端跟着加个链接即可 */
+    private static final java.util.Map<String, String> SORT_COLUMNS =
+            new java.util.HashMap<String, String>();
+
+    static {
+        SORT_COLUMNS.put("updateTime", "a.update_time");
+        SORT_COLUMNS.put("createTime", "a.create_time");
+        SORT_COLUMNS.put("publishTime", "a.publish_time");
+        SORT_COLUMNS.put("viewCount", "a.view_count");
+        SORT_COLUMNS.put("title", "a.title");
+        SORT_COLUMNS.put("status", "a.status");
+    }
+
+    /**
+     * 供 XML 的 {@code ORDER BY ${q.orderBySql}} 使用。
+     * 返回值全部由本类常量拼成，调用方无法注入任意字符串。
+     */
+    public String getOrderBySql() {
+        String column = SORT_COLUMNS.get(sortField == null ? "" : sortField);
+        if (column == null) {
+            column = "a.update_time";
+        }
+        boolean asc = "asc".equalsIgnoreCase(sortOrder);
+        // 末尾恒定追加 id：排序值相同的行在翻页时不会飘
+        return column + (asc ? " ASC" : " DESC") + ", a.id DESC";
+    }
+
+    /** 是否升序（页面渲染排序箭头用） */
+    public boolean isAsc() {
+        return "asc".equalsIgnoreCase(sortOrder);
+    }
+
+    public String getSortField() {
+        return sortField;
+    }
+
+    public void setSortField(String sortField) {
+        this.sortField = sortField;
+    }
+
+    public String getSortOrder() {
+        return sortOrder;
+    }
+
+    public void setSortOrder(String sortOrder) {
+        this.sortOrder = sortOrder;
+    }
+
     public Long getCategoryId() {
         return categoryId;
     }

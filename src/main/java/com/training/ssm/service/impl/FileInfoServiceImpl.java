@@ -229,7 +229,7 @@ public class FileInfoServiceImpl implements FileInfoService {
         }
 
         // 权限：管理员不限；编辑只能下载自己上传的附件（手拼他人 id 会在这里被拦下）
-        if (!RoleEnum.isAdmin(user.getRole()) && !Objects.equals(user.getId(), info.getUploaderId())) {
+        if (!user.isAdmin() && !Objects.equals(user.getId(), info.getUploaderId())) {
             log.warn("越权下载附件被拦截 fileId={} ownerId={} visitorId={}",
                     fileId, info.getUploaderId(), user.getId());
             throw new BusinessException(403, WebConst.MSG_NO_PERMISSION);
@@ -308,7 +308,7 @@ public class FileInfoServiceImpl implements FileInfoService {
         if (info == null) {
             throw new BusinessException(404, WebConst.MSG_FILE_NOT_FOUND);
         }
-        if (!RoleEnum.isAdmin(user.getRole()) && !Objects.equals(user.getId(), info.getUploaderId())) {
+        if (!user.isAdmin() && !Objects.equals(user.getId(), info.getUploaderId())) {
             log.warn("越权操作附件被拦截 fileId={} ownerId={} visitorId={}",
                     fileId, info.getUploaderId(), user.getId());
             throw new BusinessException(403, WebConst.MSG_NO_PERMISSION);

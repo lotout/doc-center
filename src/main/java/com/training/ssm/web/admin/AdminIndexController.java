@@ -53,11 +53,12 @@ public class AdminIndexController {
         model.addAttribute("myArticleTotal", myArticles);
         model.addAttribute("publishedTotal", articleService.countByStatus(Article.STATUS_PUBLISHED));
         model.addAttribute("draftTotal", articleService.countByStatus(Article.STATUS_DRAFT));
+        model.addAttribute("pendingTotal", articleService.countByStatus(Article.STATUS_PENDING));
         model.addAttribute("categoryTotal", categoryService.countAll());
         model.addAttribute("attachmentTotal", fileInfoService.stats().getTotalCount());
         model.addAttribute("attachmentSize", fileInfoService.stats().getReadableSize());
 
-        if (RoleEnum.isAdmin(user.getRole())) {
+        if (user.isAdmin()) {
             model.addAttribute("recentLogs", logService.page(null, null, 1, 8).getList());
         } else {
             model.addAttribute("recentLogs", java.util.Collections.emptyList());
