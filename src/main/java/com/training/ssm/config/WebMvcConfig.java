@@ -45,6 +45,9 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 .addPathPatterns("/admin/**")
                 .excludePathPatterns(
                         "/admin/login",          // 登录页（GET）与登录提交（POST）
+                        // 退出必须放行：读者角色不足，被拦在这里就永远退不出去，
+                        // 403 页上的「换个账号登录」也会变成死链。
+                        "/admin/logout",
                         "/static/**",
                         "/css/**",
                         "/js/**",
@@ -58,6 +61,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 .addPathPatterns("/admin/**")
                 .excludePathPatterns(
                         "/admin/login",
+                        "/admin/logout",
                         "/static/**",
                         "/css/**",
                         "/js/**",
