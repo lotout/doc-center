@@ -119,6 +119,16 @@
             <version>1.2</version>
         </dependency>
 
+        <!-- ==================== 对外 REST 接口的 JSON 序列化 ====================
+             只为 @RestController 用；页面仍然走 JSP，不做前后端分离。
+             版本与 Spring 5.3 兼容（Jackson 2.15）。
+        -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <version>2.15.3</version>
+        </dependency>
+
         <!-- ==================== 容器 API（随 Tomcat 提供，不打进 war） ==================== -->
         <dependency>
             <groupId>javax.servlet</groupId>
