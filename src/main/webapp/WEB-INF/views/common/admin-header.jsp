@@ -50,11 +50,20 @@
             <span class="dot"></span>附件管理
         </a>
 
-        <c:if test="${sessionScope.loginUser.admin}">
+        <%-- 菜单按权限码显示：谁能看什么由「角色-权限」表决定，页面不再判断 role == 2 --%>
+        <c:if test="${sessionScope.loginPermissions.contains('log:view')
+                   or sessionScope.loginPermissions.contains('user:manage')}">
             <div class="group-title">系统</div>
-            <a class="nav-item ${menu == 'log' ? 'active' : ''}" href="${ctx}/admin/log">
-                <span class="dot"></span>操作日志
-            </a>
+            <c:if test="${sessionScope.loginPermissions.contains('log:view')}">
+                <a class="nav-item ${menu == 'log' ? 'active' : ''}" href="${ctx}/admin/log">
+                    <span class="dot"></span>操作日志
+                </a>
+            </c:if>
+            <c:if test="${sessionScope.loginPermissions.contains('user:manage')}">
+                <a class="nav-item ${menu == 'user' ? 'active' : ''}" href="${ctx}/admin/user">
+                    <span class="dot"></span>用户与角色
+                </a>
+            </c:if>
         </c:if>
     </aside>
 

@@ -1,9 +1,9 @@
 package com.training.ssm.web.admin;
 
-import com.training.ssm.common.RoleEnum;
 import com.training.ssm.common.WebConst;
 import com.training.ssm.entity.SysUser;
 import com.training.ssm.exception.BusinessException;
+import com.training.ssm.service.RbacService;
 import com.training.ssm.service.SysUserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,10 +35,12 @@ public class AdminAuthController {
     private static final Logger log = LoggerFactory.getLogger(AdminAuthController.class);
 
     private final SysUserService sysUserService;
+    private final RbacService rbacService;
 
     @Autowired
-    public AdminAuthController(SysUserService sysUserService) {
+    public AdminAuthController(SysUserService sysUserService, RbacService rbacService) {
         this.sysUserService = sysUserService;
+        this.rbacService = rbacService;
     }
 
     @GetMapping("/login")
@@ -48,7 +50,7 @@ public class AdminAuthController {
                             Model model) {
 
         SysUser loginUser = (SysUser) session.getAttribute(WebConst.SESSION_USER);
-        if (loginUser != null && RoleEnum.canEnterAdmin(loginUser.getRole())) {
+        if (loginUser != null && loginUser.isCanEnterAdmin()) {
             return "redirect:/admin/index";
         }
         if (logout != null) {
@@ -71,9 +73,9 @@ public class AdminAuthController {
             // 登录只做「身份认证」，权限判断留给拦截器：读者可以登录成功，
             // 但访问 /admin/** 会被拦截器判 403 —— 这样「已登录但无权限」与
             // 「未登录」是两种可区分的状态，排查时不会混为一谈。
-            if (!RoleEnum.canEnterAdmin(user.getRole())) {
+            if (!user.isCanEnterAdmin()) {
                 log.warn("后台登录：角色不足，仅建立会话 username={} role={}",
-                        user.getUsername(), user.getRole());
+                        user.getUsername(), user.getRoleText());
             }
 
             // 防会话固定攻击：登录成功后丢弃旧 Session，用新的 Session 承载登录态
@@ -81,8 +83,11 @@ public class AdminAuthController {
             HttpSession newSession = request.getSession(true);
             newSession.setAttribute(WebConst.SESSION_USER, user);
             newSession.setAttribute(WebConst.SESSION_USERNAME, user.getUsername());
+            // 权限码一次算好放会话：之后每个受保护接口的 AOP 校验只读内存
+            newSession.setAttribute(WebConst.SESSION_PERMISSIONS,
+                    rbacService.permissionsOf(user.getId()));
 
-            log.info("后台登录成功 username={} role={}", user.getUsername(), user.getRole());
+            log.info("后台登录成功 username={} role={}", user.getUsername(), user.getRoleText());
             return "redirect:" + safeRedirect(redirect);
 
         } catch (BusinessException e) {

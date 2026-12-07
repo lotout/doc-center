@@ -49,7 +49,7 @@
         <div class="login-foot">
             演示账号（口令均为 123456）：<br>
             <strong>admin</strong> 管理员 · <strong>editor</strong> 编辑 · <strong>reader</strong> 读者（无后台权限）<br>
-            <a href="${ctx}/">← 返回前台首页</a>
+            没有账号？<a href="${ctx}/register">注册一个</a> · <a href="${ctx}/">← 返回前台首页</a>
         </div>
     </div>
 </div>

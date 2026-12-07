@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    权限查询：用户 → 角色 → 权限码。
+    两张中间表都是多对多，Wrapper 写不出来，所以留在 XML。
+    登录时调一次，结果放 Session；不在每次请求里查库。
+-->
+<mapper namespace="com.training.ssm.mapper.SysPermissionMapper">
+
+    <select id="selectCodesByUserId" resultType="string">
+        SELECT DISTINCT p.code
+        FROM sys_user u
+        INNER JOIN sys_role_permission rp ON rp.role_id = u.role_id
+        INNER JOIN sys_permission p ON p.id = rp.permission_id
+        WHERE u.id = #{userId}
+        ORDER BY p.code
+    </select>
+
+    <select id="selectRolePermissionPairs" resultType="java.util.HashMap">
+        SELECT rp.role_id AS roleId, p.code AS code
+        FROM sys_role_permission rp
+                 INNER JOIN sys_permission p ON p.id = rp.permission_id
+    </select>
+
+</mapper>

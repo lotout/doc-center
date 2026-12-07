@@ -25,12 +25,75 @@ INSERT INTO cms_db.file_info SELECT * FROM ssm_file_db.file_info;
 USE cms_db;
 
 -- ---------------------------------------------------------------------
--- 2. 用户表：加角色与逻辑删除
---    role 0 读者 / 1 编辑 / 2 管理员，数值即权限高低
+-- 2. 角色与权限（三表）：用户 → 角色 → 权限
+--    老库的 sys_user.role（数字）在这里只是一段待迁移的中间状态，
+--    回填完 role_id 就删掉，避免「两套角色字段各说各话」。
 -- ---------------------------------------------------------------------
+CREATE TABLE sys_role
+(
+    id          BIGINT      NOT NULL AUTO_INCREMENT,
+    code        VARCHAR(30) NOT NULL COMMENT 'reader / editor / admin',
+    name        VARCHAR(30) NOT NULL,
+    level       TINYINT     NOT NULL COMMENT '0 读者 / 1 编辑 / 2 管理员',
+    remark      VARCHAR(200)         DEFAULT NULL,
+    create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_role_code (code),
+    KEY idx_level (level)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='角色';
+
+INSERT INTO sys_role (id, code, name, level, remark)
+VALUES (1, 'reader', '读者', 0, '只能浏览前台，不能进后台'),
+       (2, 'editor', '编辑', 1, '管理栏目、自己的文章与附件，可提交审核'),
+       (3, 'admin', '管理员', 2, '全部功能：审核、日志、用户与角色');
+
+CREATE TABLE sys_permission
+(
+    id     BIGINT      NOT NULL AUTO_INCREMENT,
+    code   VARCHAR(50) NOT NULL COMMENT '模块:动作',
+    name   VARCHAR(50) NOT NULL,
+    module VARCHAR(30) NOT NULL,
+    sort   INT         NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_perm_code (code)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='权限项';
+
+INSERT INTO sys_permission (id, code, name, module, sort)
+VALUES (1, 'article:read', '查看文章', '文章', 10),
+       (2, 'article:write', '编辑文章', '文章', 20),
+       (3, 'article:publish', '发布/下架文章', '文章', 30),
+       (4, 'article:audit', '审核文章', '文章', 40),
+       (5, 'category:manage', '栏目管理', '栏目', 50),
+       (6, 'attachment:manage', '附件管理', '附件', 60),
+       (7, 'log:view', '查看操作日志', '系统', 70),
+       (8, 'user:manage', '用户与角色管理', '系统', 80);
+
+CREATE TABLE sys_role_permission
+(
+    role_id       BIGINT NOT NULL,
+    permission_id BIGINT NOT NULL,
+    PRIMARY KEY (role_id, permission_id),
+    KEY idx_perm (permission_id),
+    CONSTRAINT fk_rp_role FOREIGN KEY (role_id) REFERENCES sys_role (id) ON DELETE CASCADE,
+    CONSTRAINT fk_rp_perm FOREIGN KEY (permission_id) REFERENCES sys_permission (id) ON DELETE CASCADE
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='角色-权限';
+
+INSERT INTO sys_role_permission (role_id, permission_id)
+VALUES (2, 1), (2, 2), (2, 3), (2, 5), (2, 6),
+       (3, 1), (3, 2), (3, 3), (3, 4), (3, 5), (3, 6), (3, 7), (3, 8);
+
+-- 用户表：加 role_id 与逻辑删除。
+-- 老库 sys_user 没有角色字段，新建账号默认按「读者」入库，
+-- 具体谁是什么角色由 cms-data.sql 按账号指定（admin 管理员 / editor 编辑 …）。
 ALTER TABLE sys_user
-    ADD COLUMN role    TINYINT NOT NULL DEFAULT 0 COMMENT '0 读者 / 1 编辑 / 2 管理员' AFTER real_name,
+    ADD COLUMN role_id BIGINT  NOT NULL DEFAULT 1 COMMENT '外键 → sys_role.id，默认读者' AFTER real_name,
     ADD COLUMN deleted TINYINT NOT NULL DEFAULT 0 COMMENT 'MyBatis-Plus 逻辑删除 0/1';
+
+ALTER TABLE sys_user
+    ADD CONSTRAINT fk_user_role FOREIGN KEY (role_id) REFERENCES sys_role (id);
 
 -- ---------------------------------------------------------------------
 -- 3. 附件表：复用 file_info，加文章关联与逻辑删除
@@ -80,8 +143,8 @@ CREATE TABLE IF NOT EXISTS cms_article
     summary      VARCHAR(500)          DEFAULT NULL,
     content      MEDIUMTEXT COMMENT '富文本 HTML，入库前白名单过滤',
     cover_path   VARCHAR(300)          DEFAULT NULL COMMENT '封面图访问路径，如 /media/12',
-    author_id    BIGINT       NOT NULL,
-    status       TINYINT      NOT NULL DEFAULT 1 COMMENT '1 草稿 / 2 已发布 / 3 已下架',
+    author_id    BIGINT UNSIGNED NOT NULL COMMENT '外键 → sys_user.id',
+    status       TINYINT      NOT NULL DEFAULT 1 COMMENT '1 草稿 / 2 待审核 / 3 已发布 / 4 已下架',
     view_count   INT          NOT NULL DEFAULT 0,
     seo_keywords VARCHAR(200)          DEFAULT NULL,
     publish_time DATETIME              DEFAULT NULL COMMENT '改为已发布时写入',
@@ -101,7 +164,7 @@ CREATE TABLE IF NOT EXISTS cms_article
 CREATE TABLE IF NOT EXISTS sys_log
 (
     id          BIGINT      NOT NULL AUTO_INCREMENT,
-    operator_id BIGINT               DEFAULT NULL,
+    operator_id BIGINT UNSIGNED      DEFAULT NULL COMMENT '外键 → sys_user.id',
     operator    VARCHAR(50) NOT NULL COMMENT '操作账号快照',
     module      VARCHAR(50) NOT NULL,
     action      VARCHAR(50) NOT NULL,
@@ -114,6 +177,45 @@ CREATE TABLE IF NOT EXISTS sys_log
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT ='后台操作日志';
 
--- 自检：确认库、表、字段都在
+-- ---------------------------------------------------------------------
+-- 7. 附件下载日志（v1.1 的实体存在但表没建，切面写入一直失败）
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS download_log
+(
+    id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    file_id         BIGINT UNSIGNED NOT NULL COMMENT '被下载文件',
+    origin_name     VARCHAR(255)    NOT NULL COMMENT '文件名快照',
+    downloader_id   BIGINT UNSIGNED NOT NULL,
+    downloader_name VARCHAR(50)     NOT NULL,
+    download_time   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ip              VARCHAR(50)              DEFAULT NULL,
+    PRIMARY KEY (id),
+    KEY idx_file (file_id),
+    KEY idx_downloader (downloader_id),
+    KEY idx_time (download_time)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='附件下载日志';
+
+-- ---------------------------------------------------------------------
+-- 8. 外键：让「六表关联」成为数据库约束，而不只是文档里的一句话
+-- ---------------------------------------------------------------------
+ALTER TABLE cms_article
+    ADD CONSTRAINT fk_article_category FOREIGN KEY (category_id) REFERENCES cms_category (id),
+    ADD CONSTRAINT fk_article_author FOREIGN KEY (author_id) REFERENCES sys_user (id);
+
+ALTER TABLE file_info
+    ADD CONSTRAINT fk_file_article FOREIGN KEY (article_id) REFERENCES cms_article (id)
+        ON DELETE SET NULL;
+
+ALTER TABLE sys_log
+    ADD CONSTRAINT fk_log_operator FOREIGN KEY (operator_id) REFERENCES sys_user (id)
+        ON DELETE SET NULL;
+
+-- 自检：确认库、表、外键、角色权限矩阵都在
 SELECT DATABASE() AS current_db;
 SHOW TABLES;
+SELECT r.code AS role_code, r.name, COUNT(rp.permission_id) AS perm_count
+FROM sys_role r
+         LEFT JOIN sys_role_permission rp ON rp.role_id = r.id
+GROUP BY r.id, r.code, r.name, r.level
+ORDER BY r.level;

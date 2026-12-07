@@ -12,6 +12,9 @@ public final class WebConst {
     /** Session 中保存登录账号的键（页面展示用，避免每次回查数据库） */
     public static final String SESSION_USERNAME = "loginUsername";
 
+    /** Session 中保存权限码集合的键（登录时算一次） */
+    public static final String SESSION_PERMISSIONS = "loginPermissions";
+
     /** Flash 成功提示 */
     public static final String FLASH_MSG = "msg";
 

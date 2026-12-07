@@ -31,6 +31,8 @@
     <context:component-scan base-package="com.training.ssm.config"/>
     <context:component-scan base-package="com.training.ssm.interceptor"/>
     <context:component-scan base-package="com.training.ssm.aspect"/>
+    <!-- 表单校验器：Spring Validator 实现，Controller 构造注入 -->
+    <context:component-scan base-package="com.training.ssm.validator"/>
 
     <!--
         2. 子容器自己的占位符解析器。

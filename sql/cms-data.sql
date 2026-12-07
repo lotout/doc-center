@@ -11,31 +11,32 @@ USE cms_db;
 -- ---------------------------------------------------------------------
 -- 1. 角色分配
 --    旧库搬过来的三个账号按原用途给角色：zhangsan 管理员，lisi 编辑，wangwu 读者
+--    role_id 对应 sys_role：1 读者 / 2 编辑 / 3 管理员
 -- ---------------------------------------------------------------------
-UPDATE sys_user SET role = 2 WHERE username = 'zhangsan';
-UPDATE sys_user SET role = 1 WHERE username = 'lisi';
-UPDATE sys_user SET role = 0 WHERE username = 'wangwu';
+UPDATE sys_user SET role_id = 3 WHERE username = 'zhangsan';
+UPDATE sys_user SET role_id = 2 WHERE username = 'lisi';
+UPDATE sys_user SET role_id = 1 WHERE username = 'wangwu';
 
 -- ---------------------------------------------------------------------
 -- 2. CMS 演示账号（口令均为 123456）
 -- ---------------------------------------------------------------------
-INSERT INTO sys_user (username, password, salt, real_name, role, status)
+INSERT INTO sys_user (username, password, salt, real_name, role_id, status)
 VALUES ('admin',
         '8a478e5ce5d34e88d9c5eb9058d8ba644922e31090c394341dc25dea54efa11c',
         '1738d546114d69855b2cb0bbee4b03bb',
-        '系统管理员', 2, 1),
+        '系统管理员', 3, 1),
        ('editor',
         '165e08abcd8ea0502519e28d6affa400bd9ba8c3acd07410ee6e02c7e6dbf1a1',
         'b2bc3bbf672c44cc85fc6fc633712f8f',
-        '内容编辑', 1, 1),
+        '内容编辑', 2, 1),
        ('reader',
         '41c9ccd54799290adbd2db1939b4dc64797c7a97105353d76ba62838d0c24587',
         'd7f99b5b9c5274c50c72f3fa641e06a1',
-        '访客', 0, 1)
+        '访客', 1, 1)
 ON DUPLICATE KEY UPDATE password = VALUES(password),
                         salt     = VALUES(salt),
                         real_name = VALUES(real_name),
-                        role     = VALUES(role),
+                        role_id  = VALUES(role_id),
                         deleted  = 0;
 
 -- ---------------------------------------------------------------------
@@ -129,7 +130,10 @@ UPDATE file_info SET article_id = 3 WHERE id = 13;
 -- ---------------------------------------------------------------------
 -- 6. 自检
 -- ---------------------------------------------------------------------
-SELECT username, real_name, role, status FROM sys_user ORDER BY id;
+SELECT u.username, u.real_name, r.name AS role_name, u.status
+FROM sys_user u
+         LEFT JOIN sys_role r ON r.id = u.role_id
+ORDER BY u.id;
 SELECT c.id, c.name, c.code, c.parent_id, c.status,
        (SELECT COUNT(*) FROM cms_article a WHERE a.category_id = c.id AND a.deleted = 0) AS article_count
 FROM cms_category c
