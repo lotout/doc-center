@@ -85,6 +85,7 @@
         <c:choose>
             <c:when test="${empty files}">
                 <div class="empty">
+                    <div class="empty-badge"></div>
                     <c:choose>
                         <c:when test="${not empty keyword or not empty status}">
                             <p>没有符合条件的资料</p>
@@ -98,6 +99,7 @@
                 </div>
             </c:when>
             <c:otherwise>
+                <div class="table-wrap">
                 <table class="table">
                     <thead>
                     <tr>
@@ -166,11 +168,17 @@
                     </c:forEach>
                     </tbody>
                 </table>
+                </div>
 
                 <%-- 分页：页码与筛选条件一起带上 --%>
                 <div class="pager">
                     <span class="muted">共 ${pageResult.total} 条，第 ${pageResult.page} / ${pageResult.totalPages} 页</span>
                     <div class="pager-btns">
+                        <c:url var="firstUrl" value="/file/list">
+                            <c:param name="page" value="1"/>
+                            <c:if test="${not empty keyword}"><c:param name="keyword" value="${keyword}"/></c:if>
+                            <c:if test="${not empty status}"><c:param name="status" value="${status}"/></c:if>
+                        </c:url>
                         <c:url var="prevUrl" value="/file/list">
                             <c:param name="page" value="${pageResult.page - 1}"/>
                             <c:if test="${not empty keyword}"><c:param name="keyword" value="${keyword}"/></c:if>
@@ -181,10 +189,19 @@
                             <c:if test="${not empty keyword}"><c:param name="keyword" value="${keyword}"/></c:if>
                             <c:if test="${not empty status}"><c:param name="status" value="${status}"/></c:if>
                         </c:url>
+                        <c:url var="lastUrl" value="/file/list">
+                            <c:param name="page" value="${pageResult.totalPages}"/>
+                            <c:if test="${not empty keyword}"><c:param name="keyword" value="${keyword}"/></c:if>
+                            <c:if test="${not empty status}"><c:param name="status" value="${status}"/></c:if>
+                        </c:url>
+                        <a class="btn btn-sm ${pageResult.hasPrev ? '' : 'disabled'}"
+                           href="${pageResult.hasPrev ? firstUrl : '#'}">首页</a>
                         <a class="btn btn-sm ${pageResult.hasPrev ? '' : 'disabled'}"
                            href="${pageResult.hasPrev ? prevUrl : '#'}">上一页</a>
                         <a class="btn btn-sm ${pageResult.hasNext ? '' : 'disabled'}"
                            href="${pageResult.hasNext ? nextUrl : '#'}">下一页</a>
+                        <a class="btn btn-sm ${pageResult.hasNext ? '' : 'disabled'}"
+                           href="${pageResult.hasNext ? lastUrl : '#'}">末页</a>
                     </div>
                 </div>
             </c:otherwise>

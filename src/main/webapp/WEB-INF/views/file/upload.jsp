@@ -52,6 +52,7 @@
               data-allowed-ext="${allowedExt}">
 
             <div class="dropzone" id="dropzone">
+                <div class="dz-icon">↑</div>
                 <div class="big">点击选择文件，或把文件拖到这里</div>
                 <div>文件将按类型与日期自动归档保存</div>
                 <input type="file" id="fileInput" name="files" multiple style="display:none">
@@ -72,7 +73,7 @@
         <div class="card-head" style="margin-bottom:8px">
             <h2 style="font-size:15px">上传须知</h2>
         </div>
-        <ul class="muted" style="margin:0;padding-left:20px;font-size:13px">
+        <ul class="muted upload-tips">
             <li>单个文件不超过 ${maxSizeText}；</li>
             <li>支持 <span class="mono">${allowedExt}</span> 类型的文件；</li>
             <li>可以一次选择多个文件，逐个上传互不影响；</li>
