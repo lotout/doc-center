@@ -1,6 +1,5 @@
 package com.training.ssm.web.admin;
 
-import com.training.ssm.common.RoleEnum;
 import com.training.ssm.common.SessionUtil;
 import com.training.ssm.dto.ArticleQuery;
 import com.training.ssm.entity.Article;

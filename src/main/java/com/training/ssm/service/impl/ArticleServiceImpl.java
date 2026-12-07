@@ -3,7 +3,6 @@ package com.training.ssm.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.training.ssm.common.RoleEnum;
 import com.training.ssm.dto.ArticleQuery;
 import com.training.ssm.dto.PageResult;
 import com.training.ssm.entity.Article;
