@@ -34,6 +34,18 @@ public class PageResult<T> implements Serializable {
         this.total = total;
     }
 
+    /**
+     * 把 MyBatis-Plus 的分页对象转成页面用的结构。
+     * 这样 JSP 只认 PageResult，不必知道底层是 MP 的 Page 还是手写的 count/limit。
+     */
+    public static <T> PageResult<T> from(com.baomidou.mybatisplus.core.metadata.IPage<T> page) {
+        if (page == null) {
+            return new PageResult<T>();
+        }
+        return new PageResult<T>(page.getRecords(), (int) page.getCurrent(),
+                (int) page.getSize(), page.getTotal());
+    }
+
     /** 总页数（至少 1 页，空数据时也显示第 1/1 页） */
     public int getTotalPages() {
         int pages = (int) ((total + size - 1) / size);

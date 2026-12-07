@@ -1,30 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+    附件下载审计查询。写入走 DownloadLogMapper 的 BaseMapper.insert（切面调用），
+    这里只保留「某人最近下载了什么」这条联查：需要带出附件当前文件名与文章标题。
+-->
 <mapper namespace="com.training.ssm.mapper.DownloadLogMapper">
 
-    <resultMap id="BaseResultMap" type="com.training.ssm.entity.DownloadLog">
-        <id column="id" property="id"/>
-        <result column="file_id" property="fileId"/>
-        <result column="origin_name" property="originName"/>
-        <result column="downloader_id" property="downloaderId"/>
-        <result column="downloader_name" property="downloaderName"/>
-        <result column="download_time" property="downloadTime"/>
-        <result column="ip" property="ip"/>
-    </resultMap>
-
-    <insert id="insert" parameterType="com.training.ssm.entity.DownloadLog"
-            useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO download_log (file_id, origin_name, downloader_id, downloader_name, download_time, ip)
-        VALUES (#{fileId}, #{originName}, #{downloaderId}, #{downloaderName}, #{downloadTime}, #{ip})
-    </insert>
-
-    <select id="selectByDownloader" resultMap="BaseResultMap">
-        SELECT id, file_id, origin_name, downloader_id, downloader_name, download_time, ip
-        FROM download_log
-        WHERE downloader_id = #{downloaderId}
-        ORDER BY download_time DESC, id DESC
-        LIMIT 100
+    <select id="selectByDownloader" resultType="DownloadLog">
+        SELECT d.id,
+               d.file_id,
+               COALESCE(f.origin_name, d.origin_name) AS origin_name,
+               d.downloader_id,
+               d.downloader_name,
+               d.download_time,
+               d.ip
+        FROM download_log d
+                 LEFT JOIN file_info f ON f.id = d.file_id
+        WHERE d.downloader_id = #{downloaderId}
+        ORDER BY d.download_time DESC, d.id DESC
+        LIMIT #{limit}
     </select>
 
 </mapper>

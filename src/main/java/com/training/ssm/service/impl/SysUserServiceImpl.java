@@ -1,5 +1,7 @@
 package com.training.ssm.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.training.ssm.entity.SysUser;
 import com.training.ssm.exception.BusinessException;
 import com.training.ssm.mapper.SysUserMapper;
@@ -14,8 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 登录业务实现。
  *
- * <p>校验顺序：账号是否存在 -> 口令摘要是否匹配。两个失败原因对外统一提示
- * 「账号或密码错误」，避免攻击者借提示差异枚举有效账号（这是常见的安全细节）。</p>
+ * <p>校验顺序：账号是否存在 -> 账号是否停用 -> 口令摘要是否匹配。
+ * 前两步的失败原因对外统一提示「账号或密码错误」，避免攻击者借提示差异枚举有效账号。</p>
+ *
+ * <p>单表查询与更新全部走 MyBatis-Plus：{@code deleted = 0} 由 {@code @TableLogic} 自动追加，
+ * 已删除的账号不可能登录成功。</p>
  */
 @Service
 public class SysUserServiceImpl implements SysUserService {
@@ -37,7 +42,9 @@ public class SysUserServiceImpl implements SysUserService {
             throw new BusinessException("请输入账号和密码");
         }
 
-        SysUser user = sysUserMapper.selectByUsername(username.trim());
+        SysUser user = sysUserMapper.selectOne(new LambdaQueryWrapper<SysUser>()
+                .eq(SysUser::getUsername, username.trim())
+                .last("LIMIT 1"));
         if (user == null) {
             log.warn("登录失败：账号不存在 username={}", username);
             throw new BusinessException("账号或密码错误");
@@ -48,10 +55,15 @@ public class SysUserServiceImpl implements SysUserService {
             throw new BusinessException("账号或密码错误");
         }
 
+        if (user.getStatus() != null && user.getStatus() == 0) {
+            log.warn("登录失败：账号已停用 username={}", username);
+            throw new BusinessException("账号已停用，请联系管理员");
+        }
+
         // 进入 Session 的对象必须剔除敏感字段，防止序列化 / 调试输出泄露
         user.setPassword(null);
         user.setSalt(null);
-        log.info("登录成功 username={} realName={}", user.getUsername(), user.getRealName());
+        log.info("登录成功 username={} realName={} role={}", user.getUsername(), user.getRealName(), user.getRole());
         return user;
     }
 
@@ -74,8 +86,12 @@ public class SysUserServiceImpl implements SysUserService {
         if (PasswordUtil.matches(newPassword, user.getSalt(), user.getPassword())) {
             throw new BusinessException("新密码不能与原密码相同");
         }
+        // 改密必须换盐：旧盐一旦泄漏，新摘要会与旧摘要落进同一张彩虹表
         String salt = PasswordUtil.randomSalt();
-        sysUserMapper.updatePassword(userId, PasswordUtil.encrypt(newPassword, salt), salt);
+        sysUserMapper.update(null, new LambdaUpdateWrapper<SysUser>()
+                .eq(SysUser::getId, userId)
+                .set(SysUser::getSalt, salt)
+                .set(SysUser::getPassword, PasswordUtil.encrypt(newPassword, salt)));
         log.info("修改密码成功 userId={} username={}", userId, user.getUsername());
     }
 }

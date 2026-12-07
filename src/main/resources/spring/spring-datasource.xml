@@ -5,8 +5,9 @@
     职责：数据源、SqlSessionFactory、Mapper 扫描、事务管理器、Service 组件扫描
     不负责：Controller、视图解析、拦截器（这些属于 Spring MVC 子容器，见 spring-mvc.xml）
 
-    SSM 整合的关键顺序：
-      DataSource -> SqlSessionFactory -> MapperScannerConfigurer -> Service -> TransactionManager
+    与上一版的唯一差别：SqlSessionFactoryBean 换成 MybatisSqlSessionFactoryBean。
+    这一步写错不会启动报错，但所有 BaseMapper 方法第一次调用就抛
+    「Invalid bound statement (not found)」，是本项目最容易踩的坑。
     ===================================================================
 -->
 <beans xmlns="http://www.springframework.org/schema/beans"
@@ -47,23 +48,60 @@
     </bean>
 
     <!--
-        4. SqlSessionFactory：把 MyBatis 交给 Spring 管理
-           - configLocation  : MyBatis 全局 settings
-           - Mapper XML      : SQL 全部写在 XML 中，接口只声明方法
-           - typeAliasesPackage：实体别名，Mapper XML 中可写 FileInfo 而不必写全限定名
+        4. 审计字段自动填充器（createTime / updateTime）。
+           刻意不标 @Component：它必须由根容器持有并注入 SqlSessionFactory，
+           若被 MVC 子容器扫到，根容器里就没有这个 Bean，工厂装配会失败。
     -->
-    <bean id="sqlSessionFactory" class="org.mybatis.spring.SqlSessionFactoryBean">
+    <bean id="metaHandler" class="com.training.ssm.config.MetaHandler"/>
+
+    <!--
+        5. SqlSessionFactory（MyBatis-Plus 版）
+           - class 必须是 MybatisSqlSessionFactoryBean
+           - mapperLocations 通配扫描，与 BaseMapper 走同一套加载路径
+           - plugins：分页插件（maxLimit 兜底，防止 size=100000 拖垮库）
+           - globalConfig：主键自增 + 逻辑删除字段约定
+    -->
+    <bean id="sqlSessionFactory"
+          class="com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean">
         <property name="dataSource" ref="dataSource"/>
         <property name="configLocation" value="classpath:mybatis-config.xml"/>
-        <!--
-            Mapper XML 在 mybatis-config.xml 的 <mappers> 中逐个登记（不再用 mapperLocations 通配扫描）。
-            好处：漏配会立刻 "Could not find resource"，而不是启动打一行 WARN、等第一次查询才崩。
-        -->
         <property name="typeAliasesPackage" value="com.training.ssm.entity"/>
+        <property name="mapperLocations" value="classpath:mapper/*.xml"/>
+        <property name="plugins">
+            <array>
+                <bean class="com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor">
+                    <property name="interceptors">
+                        <list>
+                            <bean class="com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor">
+                                <property name="dbType" value="MYSQL"/>
+                                <property name="maxLimit" value="100"/>
+                                <property name="overflow" value="false"/>
+                            </bean>
+                        </list>
+                    </property>
+                </bean>
+            </array>
+        </property>
+        <property name="globalConfig" ref="globalConfig"/>
+    </bean>
+
+    <bean id="globalConfig" class="com.baomidou.mybatisplus.core.config.GlobalConfig">
+        <property name="metaObjectHandler" ref="metaHandler"/>
+        <property name="dbConfig">
+            <bean class="com.baomidou.mybatisplus.core.config.GlobalConfig$DbConfig">
+                <property name="idType" value="AUTO"/>
+                <!-- 逻辑删除：deleted = 1 视为已删除，0 为正常。
+                     绝不能把这套约定打在 status 上——status 是业务状态（上架/下架），
+                     两态混用会把「下架」当成「删除」，数据再也查不回来。 -->
+                <property name="logicDeleteField" value="deleted"/>
+                <property name="logicDeleteValue" value="1"/>
+                <property name="logicNotDeleteValue" value="0"/>
+            </bean>
+        </property>
     </bean>
 
     <!--
-        5. Mapper 接口扫描：为 com.training.ssm.mapper 下的接口生成代理实现。
+        6. Mapper 接口扫描：为 com.training.ssm.mapper 下的接口生成代理实现。
            注意：接口全限定名与 XML 的 namespace 必须完全一致，否则报 Invalid bound statement。
     -->
     <bean class="org.mybatis.spring.mapper.MapperScannerConfigurer">
@@ -71,7 +109,7 @@
         <property name="sqlSessionFactoryBeanName" value="sqlSessionFactory"/>
     </bean>
 
-    <!-- 6. 事务管理器 + 注解式事务：上传「落盘 + 入库」需要保证一致性 -->
+    <!-- 7. 事务管理器 + 注解式事务：文章发布、附件落盘需要保证一致性 -->
     <bean id="transactionManager"
           class="org.springframework.jdbc.datasource.DataSourceTransactionManager">
         <property name="dataSource" ref="dataSource"/>

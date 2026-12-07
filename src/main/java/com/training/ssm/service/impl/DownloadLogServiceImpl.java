@@ -37,6 +37,7 @@ public class DownloadLogServiceImpl implements DownloadLogService {
         if (downloaderId == null) {
             return new ArrayList<DownloadLog>();
         }
-        return downloadLogMapper.selectByDownloader(downloaderId);
+        // 个人下载记录只看最近 50 条，够追溯即可，不做分页
+        return downloadLogMapper.selectByDownloader(downloaderId, 50);
     }
 }

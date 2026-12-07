@@ -6,8 +6,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>操作未完成 - 资料上传下载系统</title>
-    <link rel="stylesheet" href="${ctx}/static/css/style.css?v=20261207">
+    <title>操作未完成 - 企业 CMS</title>
+    <link rel="stylesheet" href="${ctx}/static/css/style.css?v=20261208">
 </head>
 <body>
 <div class="container">
@@ -23,15 +23,15 @@
         <h2>
             <c:choose>
                 <c:when test="${code == 403}">无权访问</c:when>
-                <c:when test="${code == 404}">文件不存在</c:when>
+                <c:when test="${code == 404}">内容不存在</c:when>
                 <c:when test="${code == 401}">请先登录</c:when>
                 <c:otherwise>操作未能完成</c:otherwise>
             </c:choose>
         </h2>
         <%-- 只展示业务层给出的可读原因，绝不输出异常堆栈 --%>
         <p><c:out value="${message}"/></p>
-        <a class="btn btn-primary" href="${backUrl}">返回我的资料</a>
-        <a class="btn" href="${ctx}/login">重新登录</a>
+        <a class="btn btn-primary" href="${backUrl}">返回</a>
+        <a class="btn" href="${ctx}/">前台首页</a>
     </div>
 </div>
 </body>

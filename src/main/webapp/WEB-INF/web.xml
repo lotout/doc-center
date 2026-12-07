@@ -5,10 +5,10 @@
                              http://xmlns.jcp.org/xml/ns/javaee/web-app_4_0.xsd"
          version="4.0">
 
-    <display-name>资料上传下载系统</display-name>
+    <display-name>企业 CMS（栏目 + 文章 + 附件）</display-name>
 
     <!-- ==========================================================
-         1. Spring 根容器：数据源、MyBatis、事务、Service
+         1. Spring 根容器：数据源、MyBatis-Plus、事务、Service
          ========================================================== -->
     <context-param>
         <param-name>contextConfigLocation</param-name>
@@ -42,7 +42,7 @@
          3. Spring MVC 前端控制器
             multipart-config 是 Servlet 3.0 的标准上传配置，
             max-file-size 与 upload.properties 的 upload.max.size 保持一致（10MB）；
-            max-request-size 放宽到 50MB，用于支持一次多选上传。
+            max-request-size 放宽到 50MB，用于支持一次多选上传与富文本插图。
          ========================================================== -->
     <servlet>
         <servlet-name>dispatcherServlet</servlet-name>
@@ -68,21 +68,27 @@
          ========================================================== -->
     <session-config>
         <session-timeout>30</session-timeout>
+        <!-- 只用 Cookie 跟踪会话：URL 里不出现 ;jsessionid=，避免会话 id 被日志/分享链接带走 -->
+        <tracking-mode>COOKIE</tracking-mode>
         <cookie-config>
             <http-only>true</http-only>
         </cookie-config>
     </session-config>
 
-    <!-- ==========================================================
-         5. 欢迎页：容器直接访问根路径时进入 index.jsp，再由它跳列表
-         ========================================================== -->
-    <welcome-file-list>
-        <welcome-file>index.jsp</welcome-file>
-    </welcome-file-list>
+    <!--
+        注意：这里刻意没有 welcome-file-list。
+        根路径由 DispatcherServlet 直接交给 PortalController#index 处理，
+        若保留 index.jsp，容器会先返回那个静态页，永远到不了 Controller。
+    -->
 
     <!-- ==========================================================
-         6. 错误页：容器级 404 / 500 兜底（Controller 内的异常由 @ControllerAdvice 处理）
+         5. 错误页：容器级 403 / 404 / 500 兜底
+            （Controller 内的业务异常由 @ControllerAdvice 处理）
          ========================================================== -->
+    <error-page>
+        <error-code>403</error-code>
+        <location>/WEB-INF/views/error/403.jsp</location>
+    </error-page>
     <error-page>
         <error-code>404</error-code>
         <location>/WEB-INF/views/error/404.jsp</location>
@@ -93,7 +99,7 @@
     </error-page>
 
     <!-- ==========================================================
-         7. JSP 统一 UTF-8，避免中文页面乱码
+         6. JSP 统一 UTF-8，避免中文页面乱码
          ========================================================== -->
     <jsp-config>
         <jsp-property-group>

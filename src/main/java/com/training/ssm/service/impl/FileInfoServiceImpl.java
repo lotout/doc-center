@@ -1,5 +1,10 @@
 package com.training.ssm.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.training.ssm.common.RoleEnum;
 import com.training.ssm.common.WebConst;
 import com.training.ssm.dto.FileStats;
 import com.training.ssm.dto.PageResult;
@@ -28,14 +33,14 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
- * 文件业务实现。
+ * 附件业务实现。
  *
  * <p>上传链路（服务端三要点，缺一不可，全部不依赖前端）：</p>
  * <ol>
@@ -76,79 +81,22 @@ public class FileInfoServiceImpl implements FileInfoService {
     }
 
     @Override
-    public List<FileInfo> listMine(Long uploaderId) {
-        if (uploaderId == null) {
-            return new ArrayList<FileInfo>();
-        }
-        return fileInfoMapper.selectByUploader(uploaderId);
-    }
-
-    @Override
-    public PageResult<FileInfo> pageMine(Long uploaderId, int page, int size,
-                                         String keyword, Integer status) {
+    public PageResult<FileInfo> pageAll(String keyword, Long articleId, int page, int size) {
         int safePage = page < 1 ? 1 : page;
-        // 每页条数限幅：防止前端传 size=100000 把库拖垮
         int safeSize = size < 1 ? 10 : Math.min(size, 100);
         String kw = keyword == null ? null : keyword.trim();
-
-        long total = fileInfoMapper.countPaged(uploaderId, kw, status);
-        int totalPages = (int) ((total + safeSize - 1) / safeSize);
-        // 页码越界时回落到最后一页，避免翻过头看到空列表
-        if (totalPages > 0 && safePage > totalPages) {
-            safePage = totalPages;
-        }
-        List<FileInfo> rows = fileInfoMapper.selectPage(uploaderId, kw, status,
-                (safePage - 1) * safeSize, safeSize);
-        return new PageResult<FileInfo>(rows, safePage, safeSize, total);
+        IPage<FileInfo> result = fileInfoMapper.selectPageWithMeta(
+                new Page<FileInfo>(safePage, safeSize), kw, articleId);
+        return PageResult.from(result);
     }
 
     @Override
-    public FileStats stats(Long uploaderId) {
-        Map<String, Object> map = fileInfoMapper.selectStats(uploaderId);
+    public FileStats stats() {
+        Map<String, Object> map = fileInfoMapper.selectStats(null);
         long count = toLong(map == null ? null : map.get("totalCount"));
         long size = toLong(map == null ? null : map.get("totalSize"));
         long month = toLong(map == null ? null : map.get("monthCount"));
         return new FileStats(count, size, month);
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public int batchDelete(List<Long> fileIds, Long uploaderId) {
-        return batchUpdateStatus(fileIds, uploaderId, FileInfo.STATUS_DELETED);
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public int batchFreeze(List<Long> fileIds, Long uploaderId) {
-        return batchUpdateStatus(fileIds, uploaderId, FileInfo.STATUS_FROZEN);
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void rename(Long fileId, Long uploaderId, String newName) {
-        FileInfo info = requireOwnedFile(fileId, uploaderId);
-        String cleaned = cleanOriginName(newName);
-        if (cleaned.length() == 0 || "未命名文件".equals(cleaned)) {
-            throw new BusinessException("文件名不能为空");
-        }
-        // 扩展名必须与磁盘文件一致，否则下载出来的名字会误导用户
-        String ext = info.getExt();
-        if (ext != null && ext.length() > 0
-                && !cleaned.toLowerCase().endsWith("." + ext)) {
-            int dot = cleaned.lastIndexOf('.');
-            if (dot > 0) {
-                cleaned = cleaned.substring(0, dot);
-            }
-            cleaned = cleaned + "." + ext;
-        }
-        if (cleaned.equals(info.getOriginName())) {
-            return;
-        }
-        int rows = fileInfoMapper.updateOriginName(fileId, uploaderId, cleaned);
-        if (rows == 0) {
-            throw new BusinessException(404, WebConst.MSG_FILE_NOT_FOUND);
-        }
-        log.info("重命名 fileId={} {} -> {}", fileId, info.getOriginName(), cleaned);
     }
 
     @Override
@@ -188,7 +136,7 @@ public class FileInfoServiceImpl implements FileInfoService {
                 continue;
             }
 
-            // ---------- 去重（课后拓展）：同一用户相同内容只保留一份 ----------
+            // ---------- 去重：同一用户相同内容只保留一份 ----------
             String md5;
             try {
                 InputStream in = file.getInputStream();
@@ -202,7 +150,10 @@ public class FileInfoServiceImpl implements FileInfoService {
                 results.add(UploadResult.fail(originName, "读取文件失败，请重试"));
                 continue;
             }
-            FileInfo exist = fileInfoMapper.selectByUploaderAndMd5(user.getId(), md5);
+            FileInfo exist = fileInfoMapper.selectOne(new LambdaQueryWrapper<FileInfo>()
+                    .eq(FileInfo::getUploaderId, user.getId())
+                    .eq(FileInfo::getMd5, md5)
+                    .last("LIMIT 1"));
             if (exist != null) {
                 results.add(UploadResult.fail(originName,
                         "已存在内容相同的文件《" + exist.getOriginName() + "》，无需重复提交"));
@@ -239,6 +190,7 @@ public class FileInfoServiceImpl implements FileInfoService {
             info.setUploaderId(user.getId());
             info.setCreateTime(now);
             info.setStatus(FileInfo.STATUS_NORMAL);
+            info.setDownloadCount(0);
             info.setMd5(md5);
 
             try {
@@ -250,9 +202,10 @@ public class FileInfoServiceImpl implements FileInfoService {
                 throw new BusinessException(500, "保存文件信息失败，请重试");
             }
 
-            log.info("上传成功 user={} originName={} storePath={} size={}",
+            log.info("附件上传成功 user={} originName={} storePath={} size={}",
                     user.getUsername(), originName, relativePath, file.getSize());
-            results.add(UploadResult.ok(originName));
+            // 用落盘后的实体回写 ID，供富文本插图直接拿 URL
+            results.add(UploadResult.ok(originName, info.getId(), "/media/" + info.getId()));
         }
         return results;
     }
@@ -263,25 +216,36 @@ public class FileInfoServiceImpl implements FileInfoService {
             throw new BusinessException(401, WebConst.MSG_NOT_LOGIN);
         }
         if (fileId == null) {
-            throw new BusinessException("缺少文件 ID");
+            throw new BusinessException("缺少附件 ID");
         }
 
         // 关键：只按数据库主键取路径，绝不用前端传来的文件名拼路径
         FileInfo info = fileInfoMapper.selectById(fileId);
-        if (info == null || info.getStatus() == null || info.getStatus() == FileInfo.STATUS_DELETED) {
+        if (info == null) {
             throw new BusinessException(404, WebConst.MSG_FILE_NOT_FOUND);
         }
+        if (!info.isDownloadable()) {
+            throw new BusinessException(403, "该附件已停用");
+        }
 
-        // 归属校验：非本人文件一律拒绝（一票否决项：越权下载）
-        if (!user.getId().equals(info.getUploaderId())) {
-            log.warn("越权下载被拦截 fileId={} ownerId={} visitorId={}",
+        // 权限：管理员不限；编辑只能下载自己上传的附件（手拼他人 id 会在这里被拦下）
+        if (!RoleEnum.isAdmin(user.getRole()) && !Objects.equals(user.getId(), info.getUploaderId())) {
+            log.warn("越权下载附件被拦截 fileId={} ownerId={} visitorId={}",
                     fileId, info.getUploaderId(), user.getId());
             throw new BusinessException(403, WebConst.MSG_NO_PERMISSION);
         }
+        return info;
+    }
 
-        // 冻结校验：上传人可以冻结自己的下载
-        if (info.getStatus() == FileInfo.STATUS_FROZEN) {
-            throw new BusinessException(403, WebConst.MSG_FILE_FROZEN);
+    @Override
+    public FileInfo getForPublicImage(Long fileId) {
+        if (fileId == null) {
+            throw new BusinessException(404, "图片不存在");
+        }
+        FileInfo info = fileInfoMapper.selectById(fileId);
+        // 只放行图片：附件里的 PDF / zip 依然必须登录后才能下载
+        if (info == null || !info.isImage() || !info.isDownloadable()) {
+            throw new BusinessException(404, "图片不存在");
         }
         return info;
     }
@@ -300,39 +264,53 @@ public class FileInfoServiceImpl implements FileInfoService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void changeFreeze(Long fileId, Long uploaderId, boolean freeze) {
-        FileInfo info = requireOwnedFile(fileId, uploaderId);
-        int target = freeze ? FileInfo.STATUS_FROZEN : FileInfo.STATUS_NORMAL;
-        if (info.getStatus() != null && info.getStatus() == target) {
-            return;
-        }
-        fileInfoMapper.updateStatus(fileId, target);
-        log.info("{}下载 fileId={} ownerId={}", freeze ? "冻结" : "解冻", fileId, uploaderId);
+    public void logicDelete(Long fileId, SysUser user) {
+        FileInfo info = requireEditable(fileId, user);
+        fileInfoMapper.deleteById(fileId);
+        // 逻辑删除：记录置 deleted = 1，磁盘文件保留，便于追溯与误删恢复
+        log.info("删除附件 fileId={} originName={} operator={}",
+                fileId, info.getOriginName(), user.getUsername());
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void logicDelete(Long fileId, Long uploaderId) {
-        requireOwnedFile(fileId, uploaderId);
-        fileInfoMapper.updateStatus(fileId, FileInfo.STATUS_DELETED);
-        // 逻辑删除：记录置 0，磁盘文件保留，便于追溯与误删恢复
-        log.info("逻辑删除 fileId={} ownerId={}", fileId, uploaderId);
+    public void bindArticle(Long fileId, Long articleId, SysUser user) {
+        requireEditable(fileId, user);
+        // articleId 传 0 表示解除关联：updateById 会忽略 null，所以统一用 UpdateWrapper 显式 set
+        Long target = (articleId == null || articleId == 0L) ? null : articleId;
+        fileInfoMapper.update(null, new LambdaUpdateWrapper<FileInfo>()
+                .eq(FileInfo::getId, fileId)
+                .set(FileInfo::getArticleId, target));
+        log.info("附件关联文章 fileId={} articleId={} operator={}",
+                fileId, target, user.getUsername());
     }
 
-    /**
-     * 冻结 / 删除的公共前置校验：文件必须存在、未被删除、且属于当前用户。
-     */
-    private FileInfo requireOwnedFile(Long fileId, Long uploaderId) {
+    @Override
+    public List<FileInfo> listByArticle(Long articleId) {
+        if (articleId == null) {
+            return new ArrayList<FileInfo>();
+        }
+        return fileInfoMapper.selectList(new LambdaQueryWrapper<FileInfo>()
+                .eq(FileInfo::getArticleId, articleId)
+                .orderByDesc(FileInfo::getId));
+    }
+
+    // ==================================================================
+    // 私有方法
+    // ==================================================================
+
+    /** 附件改动的公共前置校验：存在 + 归属（管理员不限） */
+    private FileInfo requireEditable(Long fileId, SysUser user) {
         if (fileId == null) {
-            throw new BusinessException("缺少文件 ID");
+            throw new BusinessException("缺少附件 ID");
         }
         FileInfo info = fileInfoMapper.selectById(fileId);
-        if (info == null || info.getStatus() == null || info.getStatus() == FileInfo.STATUS_DELETED) {
+        if (info == null) {
             throw new BusinessException(404, WebConst.MSG_FILE_NOT_FOUND);
         }
-        if (!info.getUploaderId().equals(uploaderId)) {
-            log.warn("越权操作被拦截 fileId={} ownerId={} visitorId={}",
-                    fileId, info.getUploaderId(), uploaderId);
+        if (!RoleEnum.isAdmin(user.getRole()) && !Objects.equals(user.getId(), info.getUploaderId())) {
+            log.warn("越权操作附件被拦截 fileId={} ownerId={} visitorId={}",
+                    fileId, info.getUploaderId(), user.getId());
             throw new BusinessException(403, WebConst.MSG_NO_PERMISSION);
         }
         return info;
@@ -407,17 +385,6 @@ public class FileInfoServiceImpl implements FileInfoService {
         return String.format("%.2f MB", size / (1024.0 * 1024.0));
     }
 
-    /** 批量改状态的公共实现：空集合直接返回 0，单次最多 200 条 */
-    private int batchUpdateStatus(List<Long> fileIds, Long uploaderId, int status) {
-        if (fileIds == null || fileIds.isEmpty()) {
-            throw new BusinessException("请先选择要操作的文件");
-        }
-        if (fileIds.size() > 200) {
-            throw new BusinessException("一次最多操作 200 个文件");
-        }
-        return fileInfoMapper.updateStatusBatch(fileIds, uploaderId, status);
-    }
-
     private long toLong(Object value) {
         if (value == null) {
             return 0L;
@@ -430,11 +397,5 @@ public class FileInfoServiceImpl implements FileInfoService {
         } catch (NumberFormatException e) {
             return 0L;
         }
-    }
-
-    /** 仅用于日志时间展示 */
-    @SuppressWarnings("unused")
-    private String formatTime(Date date) {
-        return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(date);
     }
 }

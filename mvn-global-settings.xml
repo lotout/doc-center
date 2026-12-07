@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  本机 Maven 安装目录下的 conf/settings.xml 已被手工改坏（<mirrors> 内混入了裸文本），
+  直接用 mvn 会报 Non-parseable settings。此文件用于 `mvn -gs mvn-global-settings.xml ...`
+  绕过损坏的全局配置，仅包含必要元素，镜像由 ~/.m2/settings.xml 提供。
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd">
+</settings>
