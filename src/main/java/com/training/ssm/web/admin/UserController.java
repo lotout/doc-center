@@ -1,5 +1,6 @@
-package com.training.ssm.web;
+package com.training.ssm.web.admin;
 
+import com.training.ssm.common.SessionUtil;
 import com.training.ssm.common.WebConst;
 import com.training.ssm.entity.SysUser;
 import com.training.ssm.exception.BusinessException;
@@ -16,10 +17,10 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import javax.servlet.http.HttpSession;
 
 /**
- * 账号自助：修改密码。
+ * 账号自助：修改口令。改密必须换盐，避免旧盐泄漏后新旧摘要被同一张表攻击。
  */
 @Controller
-@RequestMapping("/user")
+@RequestMapping("/admin/password")
 public class UserController {
 
     private final SysUserService sysUserService;
@@ -29,12 +30,13 @@ public class UserController {
         this.sysUserService = sysUserService;
     }
 
-    @GetMapping("/password")
-    public String passwordPage() {
-        return "user/password";
+    @GetMapping
+    public String passwordPage(Model model) {
+        model.addAttribute("menu", "password");
+        return "admin/password";
     }
 
-    @PostMapping("/password")
+    @PostMapping
     public String changePassword(@RequestParam(value = "oldPassword", required = false) String oldPassword,
                                  @RequestParam(value = "newPassword", required = false) String newPassword,
                                  @RequestParam(value = "confirmPassword", required = false) String confirmPassword,
@@ -42,23 +44,22 @@ public class UserController {
                                  Model model,
                                  RedirectAttributes redirectAttributes) {
 
-        SysUser user = (SysUser) session.getAttribute(WebConst.SESSION_USER);
-        if (user == null) {
-            throw new BusinessException(401, WebConst.MSG_NOT_LOGIN);
-        }
+        SysUser user = SessionUtil.currentUser(session);
 
         if (newPassword == null || !newPassword.equals(confirmPassword)) {
             model.addAttribute(WebConst.FLASH_ERROR, "两次输入的新密码不一致");
-            return "user/password";
+            model.addAttribute("menu", "password");
+            return "admin/password";
         }
 
         try {
             sysUserService.changePassword(user.getId(), oldPassword, newPassword);
             redirectAttributes.addFlashAttribute(WebConst.FLASH_MSG, "密码已修改，请牢记新密码");
-            return "redirect:/file/list";
+            return "redirect:/admin/index";
         } catch (BusinessException e) {
             model.addAttribute(WebConst.FLASH_ERROR, e.getMessage());
-            return "user/password";
+            model.addAttribute("menu", "password");
+            return "admin/password";
         }
     }
 }

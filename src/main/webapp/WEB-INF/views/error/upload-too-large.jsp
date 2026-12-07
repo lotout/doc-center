@@ -6,8 +6,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>文件过大 - 资料上传下载系统</title>
-    <link rel="stylesheet" href="${ctx}/static/css/style.css?v=20261207">
+    <title>文件过大 - 企业 CMS</title>
+    <link rel="stylesheet" href="${ctx}/static/css/style.css?v=20261208">
 </head>
 <body>
 <div class="container">
@@ -15,11 +15,11 @@
         <div class="code">413</div>
         <h2>文件超过大小限制</h2>
         <p>
-            单个文件最大允许 <strong>10 MB</strong>，你提交的文件超出了该限制，服务端已拒绝接收。<br>
+            单个附件最大允许 <strong>10 MB</strong>，你提交的文件超出了该限制，服务端已拒绝接收。<br>
             请压缩后重新上传，或拆分文件分批提交。
         </p>
-        <a class="btn btn-primary" href="${backUrl}">返回上传页</a>
-        <a class="btn" href="${ctx}/file/list">回到列表</a>
+        <a class="btn btn-primary" href="${backUrl}">返回附件管理</a>
+        <a class="btn" href="${ctx}/">回到首页</a>
     </div>
 </div>
 </body>

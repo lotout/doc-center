@@ -6,21 +6,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>登录 - 资料上传下载系统</title>
-    <link rel="stylesheet" href="${ctx}/static/css/style.css?v=20261207">
+    <title>后台登录 - 企业 CMS</title>
+    <link rel="stylesheet" href="${ctx}/static/css/style.css?v=20261208">
 </head>
 <body>
 <div class="login-wrap">
     <div class="login-card">
         <div class="login-brand">
-            <span class="logo">档</span>
+            <span class="logo">C</span>
             <div>
-                <h1>资料上传下载系统</h1>
-                <div class="login-sub">登录后上传、管理并下载你的资料</div>
+                <h1>企业 CMS 后台</h1>
+                <div class="login-sub">栏目 · 文章 · 附件管理</div>
             </div>
         </div>
 
-        <%-- 登录失败提示：由 Controller 放入 errorMsg，避免「账号不存在 / 密码错误」的差异泄露 --%>
+        <%-- 登录失败提示由 Controller 放入 errorMsg，不区分「账号不存在 / 密码错误」 --%>
         <c:if test="${not empty errorMsg}">
             <div class="alert alert-error"><c:out value="${errorMsg}"/></div>
         </c:if>
@@ -28,8 +28,7 @@
             <div class="alert alert-success"><c:out value="${msg}"/></div>
         </c:if>
 
-        <form method="post" action="${ctx}/login" autocomplete="off">
-            <%-- 被拦截器带过来的原始访问地址，登录成功后跳回 --%>
+        <form method="post" action="${ctx}/admin/login" autocomplete="off">
             <input type="hidden" name="redirect" value="<c:out value='${redirect}'/>">
 
             <div class="field">
@@ -44,11 +43,13 @@
                        placeholder="请输入登录密码" required>
             </div>
 
-            <button class="btn btn-primary" type="submit">登 录</button>
+            <button class="btn btn-primary" type="submit">登 录后台</button>
         </form>
 
         <div class="login-foot">
-            请使用已分配的账号登录。忘记密码或需要开通账号，请联系系统管理员。
+            演示账号（口令均为 123456）：<br>
+            <strong>admin</strong> 管理员 · <strong>editor</strong> 编辑 · <strong>reader</strong> 读者（无后台权限）<br>
+            <a href="${ctx}/">← 返回前台首页</a>
         </div>
     </div>
 </div>

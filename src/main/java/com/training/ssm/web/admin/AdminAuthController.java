@@ -1,5 +1,6 @@
-package com.training.ssm.web;
+package com.training.ssm.web.admin;
 
+import com.training.ssm.common.RoleEnum;
 import com.training.ssm.common.WebConst;
 import com.training.ssm.entity.SysUser;
 import com.training.ssm.exception.BusinessException;
@@ -11,81 +12,84 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
 
 /**
- * 登录控制器（功能需求 F1）。
+ * 后台登录（唯一对外放行的 /admin 路径）。
  *
- * <p>GET /login 显示登录页，POST /login 处理提交。
- * 登录成功把用户对象放入 Session（键 {@link WebConst#SESSION_USER}），
- * 之后的拦截器与列表查询都依赖这个登录态。</p>
+ * <p>GET /admin/login 显示登录页，POST /admin/login 处理提交。
+ * 登录成功后把用户对象放进 Session（键 {@link WebConst#SESSION_USER}），
+ * 之后拦截器据此判角色，页面据此显示菜单。</p>
+ *
+ * <p>读者账号（role = 0）即使口令正确也不放行：后台不是「登录了就能进」，
+ * 而是「角色够才能进」。前台不需要登录，所以读者只能看前台。</p>
  */
 @Controller
-public class LoginController {
+@RequestMapping("/admin")
+public class AdminAuthController {
 
-    private static final Logger log = LoggerFactory.getLogger(LoginController.class);
+    private static final Logger log = LoggerFactory.getLogger(AdminAuthController.class);
 
     private final SysUserService sysUserService;
 
     @Autowired
-    public LoginController(SysUserService sysUserService) {
+    public AdminAuthController(SysUserService sysUserService) {
         this.sysUserService = sysUserService;
     }
 
-    /**
-     * 登录页。
-     *
-     * @param redirect 被拦截器带过来的原始地址，登录成功后跳回
-     * @param logout   是否刚执行过退出
-     */
     @GetMapping("/login")
     public String loginPage(@RequestParam(value = "redirect", required = false) String redirect,
                             @RequestParam(value = "logout", required = false) String logout,
                             HttpSession session,
                             Model model) {
 
-        if (session.getAttribute(WebConst.SESSION_USER) != null) {
-            return "redirect:/file/list";
+        SysUser loginUser = (SysUser) session.getAttribute(WebConst.SESSION_USER);
+        if (loginUser != null && RoleEnum.canEnterAdmin(loginUser.getRole())) {
+            return "redirect:/admin/index";
         }
         if (logout != null) {
             model.addAttribute(WebConst.FLASH_MSG, "已安全退出登录");
         }
         model.addAttribute("redirect", redirect);
-        return "login";
+        return "admin/login";
     }
 
-    /**
-     * 登录提交。
-     *
-     * <p>失败时回到登录页并保留已输入的账号，提示信息由页面渲染，不暴露「账号不存在 / 密码错误」的差异。</p>
-     */
     @PostMapping("/login")
     public String doLogin(@RequestParam(value = "username", required = false) String username,
                           @RequestParam(value = "password", required = false) String password,
                           @RequestParam(value = "redirect", required = false) String redirect,
                           HttpSession session,
-                          javax.servlet.http.HttpServletRequest request,
+                          HttpServletRequest request,
                           Model model) {
         try {
             SysUser user = sysUserService.login(username, password);
 
+            // 登录只做「身份认证」，权限判断留给拦截器：读者可以登录成功，
+            // 但访问 /admin/** 会被拦截器判 403 —— 这样「已登录但无权限」与
+            // 「未登录」是两种可区分的状态，排查时不会混为一谈。
+            if (!RoleEnum.canEnterAdmin(user.getRole())) {
+                log.warn("后台登录：角色不足，仅建立会话 username={} role={}",
+                        user.getUsername(), user.getRole());
+            }
+
             // 防会话固定攻击：登录成功后丢弃旧 Session，用新的 Session 承载登录态
             session.invalidate();
             HttpSession newSession = request.getSession(true);
-            // 登录态：用户对象（列表/下载要用 id 做归属校验）+ 用户名（页面展示用）
             newSession.setAttribute(WebConst.SESSION_USER, user);
             newSession.setAttribute(WebConst.SESSION_USERNAME, user.getUsername());
 
-            log.info("用户登录会话已建立 username={}", user.getUsername());
+            log.info("后台登录成功 username={} role={}", user.getUsername(), user.getRole());
             return "redirect:" + safeRedirect(redirect);
 
         } catch (BusinessException e) {
             model.addAttribute(WebConst.FLASH_ERROR, e.getMessage());
             model.addAttribute("username", username);
             model.addAttribute("redirect", redirect);
-            return "login";
+            return "admin/login";
         }
     }
 
@@ -94,10 +98,10 @@ public class LoginController {
     public String logout(HttpSession session) {
         SysUser user = (SysUser) session.getAttribute(WebConst.SESSION_USER);
         if (user != null) {
-            log.info("用户退出 username={}", user.getUsername());
+            log.info("退出后台 username={}", user.getUsername());
         }
         session.invalidate();
-        return "redirect:/login?logout=1";
+        return "redirect:/admin/login?logout=1";
     }
 
     /**
@@ -105,12 +109,12 @@ public class LoginController {
      */
     private String safeRedirect(String redirect) {
         if (redirect == null) {
-            return "/file/list";
+            return "/admin/index";
         }
         String target = redirect.trim();
         if (target.length() == 0 || !target.startsWith("/")
                 || target.startsWith("//") || target.contains(":")) {
-            return "/file/list";
+            return "/admin/index";
         }
         return target;
     }

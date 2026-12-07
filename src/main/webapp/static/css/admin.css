@@ -1,0 +1,364 @@
+/* ===================================================================
+   后台样式（依赖 style.css 里的设计变量）
+   主色换成深靛蓝，与前台区分；布局为「顶栏 + 左侧导航 + 内容区」
+   =================================================================== */
+
+.admin-body {
+    --primary: #3b5bdb;
+    --primary-dark: #2f49b0;
+    --focus: 0 0 0 3px rgba(59, 91, 219, .18);
+    background: var(--bg);
+}
+
+/* ---------------- 顶栏 ---------------- */
+.admin-topbar .brand .logo {
+    background: linear-gradient(135deg, #3b5bdb, #6d8bff);
+}
+
+.admin-topbar .role-tag {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    background: #eef2ff;
+    color: #3b5bdb;
+    margin-left: 6px;
+}
+
+/* ---------------- 布局 ---------------- */
+.admin-shell {
+    display: flex;
+    align-items: flex-start;
+    min-height: calc(100vh - 60px);
+}
+
+.sidebar {
+    width: 198px;
+    flex: none;
+    background: #fff;
+    border-right: 1px solid var(--border);
+    padding: 12px 0 24px;
+    position: sticky;
+    top: 60px;
+    align-self: stretch;
+    min-height: calc(100vh - 60px);
+}
+
+.sidebar .group-title {
+    font-size: 11px;
+    color: #9ca3af;
+    letter-spacing: .08em;
+    padding: 12px 18px 6px;
+}
+
+.nav-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    color: #4b5563;
+    border-left: 3px solid transparent;
+    font-size: 13.5px;
+    text-decoration: none;
+    transition: background-color .15s, color .15s;
+}
+
+.nav-item:hover {
+    background: #f8fafc;
+    color: var(--primary);
+    text-decoration: none;
+}
+
+.nav-item.active {
+    background: #f1f5ff;
+    border-left-color: var(--primary);
+    color: var(--primary);
+    font-weight: 600;
+}
+
+.nav-item .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: .5;
+    flex: none;
+}
+
+.main {
+    flex: 1;
+    min-width: 0;
+    padding: 22px 26px 60px;
+}
+
+/* ---------------- 页头 ---------------- */
+.page-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.page-head h1 {
+    font-size: 20px;
+    margin: 0;
+}
+
+.page-head .sub {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 5px;
+}
+
+/* ---------------- 统计卡 ---------------- */
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+.stat-grid .stat strong {
+    display: block;
+    font-size: 24px;
+    line-height: 1.25;
+}
+
+.stat-grid .stat .hint {
+    margin-top: 2px;
+}
+
+/* ---------------- 双栏（列表 + 表单） ---------------- */
+.split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 18px;
+    align-items: start;
+}
+
+@media (max-width: 1080px) {
+    .split {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ---------------- 表格内的紧凑控件 ---------------- */
+.table td .btn-sm {
+    padding: 4px 9px;
+}
+
+.table .tree-indent {
+    display: inline-block;
+    width: 18px;
+    color: #c7cdd8;
+}
+
+.table .col-title {
+    max-width: 420px;
+}
+
+.table .col-title .name {
+    font-weight: 500;
+    color: var(--text);
+}
+
+.table .col-title .name:hover {
+    color: var(--primary);
+}
+
+/* ---------------- 表单 ---------------- */
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 16px;
+}
+
+.form-grid .full {
+    grid-column: 1 / -1;
+}
+
+select.input {
+    appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, #9ca3af 50%),
+    linear-gradient(135deg, #9ca3af 50%, transparent 50%);
+    background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    padding-right: 34px;
+}
+
+/* ---------------- 富文本编辑器 ---------------- */
+.rte {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fff;
+}
+
+.rte-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 6px;
+    background: #f8fafc;
+    border-bottom: 1px solid var(--border);
+}
+
+.rte-toolbar button {
+    border: 1px solid transparent;
+    background: #fff;
+    color: #374151;
+    font-family: inherit;
+    font-size: 12.5px;
+    padding: 5px 9px;
+    border-radius: 6px;
+    cursor: pointer;
+    line-height: 1.2;
+}
+
+.rte-toolbar button:hover {
+    border-color: #cfd8e6;
+    color: var(--primary);
+}
+
+.rte-toolbar .sep {
+    width: 1px;
+    background: var(--border);
+    margin: 2px 4px;
+}
+
+.rte-body {
+    min-height: 340px;
+    max-height: 640px;
+    overflow: auto;
+    padding: 16px;
+    outline: none;
+    font-size: 14px;
+    line-height: 1.85;
+    color: var(--text);
+}
+
+.rte-body:empty::before {
+    content: attr(data-placeholder);
+    color: #9ca3af;
+}
+
+.rte-body img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 6px;
+}
+
+.rte-body h2,
+.rte-body h3 {
+    margin: 18px 0 8px;
+}
+
+.rte-body p {
+    margin: 0 0 12px;
+}
+
+/* ---------------- 封面 ---------------- */
+.cover-box {
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.cover-preview {
+    width: 190px;
+    height: 106px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+}
+
+.cover-empty {
+    width: 190px;
+    height: 106px;
+    border-radius: 8px;
+    border: 1px dashed var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 12px;
+    background: #fbfcff;
+}
+
+/* ---------------- 附件小列表 ---------------- */
+.file-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.file-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid #f1f3f7;
+    font-size: 13px;
+}
+
+.file-list li:last-child {
+    border-bottom: none;
+}
+
+/* ---------------- 前台入口提示 ---------------- */
+.muted-note {
+    background: #f8fafc;
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.8;
+}
+
+@media (max-width: 720px) {
+    .admin-shell {
+        display: block;
+    }
+
+    .sidebar {
+        width: auto;
+        position: static;
+        min-height: 0;
+        display: flex;
+        overflow-x: auto;
+        padding: 6px 8px;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar .group-title {
+        display: none;
+    }
+
+    .nav-item {
+        border-left: none;
+        border-bottom: 3px solid transparent;
+        white-space: nowrap;
+        padding: 8px 12px;
+    }
+
+    .nav-item.active {
+        border-left: none;
+        border-bottom-color: var(--primary);
+    }
+
+    .main {
+        padding: 16px 12px 40px;
+    }
+
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+}
