@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
@@ -66,17 +67,10 @@ public class AdminAuthController {
                           @RequestParam(value = "redirect", required = false) String redirect,
                           HttpSession session,
                           HttpServletRequest request,
-                          Model model) {
+                          Model model,
+                          RedirectAttributes redirectAttributes) {
         try {
             SysUser user = sysUserService.login(username, password);
-
-            // 登录只做「身份认证」，权限判断留给拦截器：读者可以登录成功，
-            // 但访问 /admin/** 会被拦截器判 403 —— 这样「已登录但无权限」与
-            // 「未登录」是两种可区分的状态，排查时不会混为一谈。
-            if (!user.isCanEnterAdmin()) {
-                log.warn("后台登录：角色不足，仅建立会话 username={} role={}",
-                        user.getUsername(), user.getRoleText());
-            }
 
             // 防会话固定攻击：登录成功后丢弃旧 Session，用新的 Session 承载登录态
             session.invalidate();
@@ -88,6 +82,15 @@ public class AdminAuthController {
                     rbacService.permissionsOf(user.getId()));
 
             log.info("后台登录成功 username={} role={}", user.getUsername(), user.getRoleText());
+
+            // 读者可以认证成功，但没有后台权限：再跳 /admin/index 只会撞 403，
+            // 而且是「登录就先吃一记 403」的糟糕体验。直接送回前台，并说明原因。
+            if (!user.isCanEnterAdmin()) {
+                redirectAttributes.addFlashAttribute(WebConst.FLASH_MSG,
+                        "账号「" + user.getUsername() + "」已登录，当前角色是「"
+                                + user.getRoleText() + "」，只能浏览前台；需要后台权限请联系管理员");
+                return "redirect:/";
+            }
             return "redirect:" + safeRedirect(redirect);
 
         } catch (BusinessException e) {

@@ -71,3 +71,9 @@
 </header>
 
 <main class="portal-main">
+    <c:if test="${not empty msg}">
+        <div class="alert alert-success" role="status"><c:out value="${msg}"/></div>
+    </c:if>
+    <c:if test="${not empty errorMsg}">
+        <div class="alert alert-error" role="alert"><c:out value="${errorMsg}"/></div>
+    </c:if>

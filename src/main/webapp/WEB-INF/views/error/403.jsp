@@ -25,7 +25,10 @@
             读者账号只能浏览前台；编辑可管栏目与本人文章；日志与账号管理仅管理员可用。
         </p>
         <a class="btn btn-primary" href="${ctx}/">返回前台首页</a>
-        <a class="btn" href="${ctx}/admin/index">回到仪表盘</a>
+        <%-- 读者点「回到仪表盘」只会再吃一次 403，所以只对有后台权限的人显示 --%>
+        <c:if test="${not empty sessionScope.loginUser and sessionScope.loginUser.canEnterAdmin}">
+            <a class="btn" href="${ctx}/admin/index">回到仪表盘</a>
+        </c:if>
         <a class="btn" href="${ctx}/admin/logout">换个账号登录</a>
     </div>
 </div>
