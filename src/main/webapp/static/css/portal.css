@@ -621,3 +621,65 @@
         font-size: 21px;
     }
 }
+
+/* ---------------- 页头账号入口（登录 / 注册 / 进后台） ---------------- */
+.portal-account {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.portal-account .account-link {
+    color: var(--muted);
+    text-decoration: none;
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    transition: all .15s;
+}
+
+.portal-account .account-link:hover {
+    color: var(--primary);
+    border-color: var(--border);
+}
+
+.portal-account .account-primary {
+    color: #fff;
+    background: var(--primary);
+}
+
+.portal-account .account-primary:hover {
+    color: #fff;
+    background: var(--primary-dark);
+    border-color: var(--primary-dark);
+}
+
+.portal-account .account-name {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.portal-account .account-role {
+    margin-left: 4px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--muted);
+    font-weight: 400;
+    font-size: 12px;
+}
+
+@media (max-width: 720px) {
+    .portal-account {
+        order: 2;
+        margin-left: 0;
+    }
+
+    .portal-search {
+        order: 4;
+        width: 100%;
+    }
+}

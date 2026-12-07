@@ -43,6 +43,30 @@
                    placeholder="搜索文章标题…" maxlength="50">
             <button type="submit">搜索</button>
         </form>
+
+        <%--
+            账号入口：前台是给访客看的公开页，默认匿名，所以这里只放「登录 / 注册」两个入口，
+            不放任何后台功能。登录后的访客（读者）仍然看到「登录」——他进不了后台；
+            编辑与管理员多一个「后台」按钮，直接进管理界面。
+        --%>
+        <div class="portal-account">
+            <c:choose>
+                <c:when test="${empty sessionScope.loginUser}">
+                    <a class="account-link" href="${ctx}/admin/login">登录</a>
+                    <a class="account-link account-primary" href="${ctx}/register">注册</a>
+                </c:when>
+                <c:otherwise>
+                    <span class="account-name">
+                        <c:out value="${sessionScope.loginUser.displayName}"/>
+                        <span class="account-role"><c:out value="${sessionScope.loginUser.roleText}"/></span>
+                    </span>
+                    <c:if test="${sessionScope.loginUser.canEnterAdmin}">
+                        <a class="account-link account-primary" href="${ctx}/admin/index">进入后台</a>
+                    </c:if>
+                    <a class="account-link" href="${ctx}/admin/logout">退出</a>
+                </c:otherwise>
+            </c:choose>
+        </div>
     </div>
 </header>
 
