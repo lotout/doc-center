@@ -12,7 +12,13 @@
 <body>
 <div class="login-wrap">
     <div class="login-card">
-        <h1>资料上传下载系统</h1>
+        <div class="login-brand">
+            <span class="logo">档</span>
+            <div>
+                <h1>资料上传下载系统</h1>
+                <div class="login-sub">登录后上传、管理并下载你的资料</div>
+            </div>
+        </div>
 
         <%-- 登录失败提示：由 Controller 放入 errorMsg，避免「账号不存在 / 密码错误」的差异泄露 --%>
         <c:if test="${not empty errorMsg}">
